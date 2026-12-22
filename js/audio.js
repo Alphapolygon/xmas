@@ -57,7 +57,7 @@ export class Soundtrack {
     };
     media.onended = () => {
       if (version !== this.version) return;
-      if (files.length > 1) this.next();
+      if (files.length > 1 && !this.repeatOne) this.next();
       else {
         this.rewind();
         if (this.playing) this.play();

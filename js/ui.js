@@ -1,3 +1,4 @@
+import { ships, today } from './routes.js';
 import { weapons, weaponInfo } from './combat.js';
 import { medals, liveries } from './progress.js';
 
@@ -18,6 +19,8 @@ const back = '<button class="primary" id="back">Back</button>';
 function select(id, name, options) {
   return `<label>${name}<select id="${id}">${options.map((o) => '<option>' + o + '</option>').join('')}</select></label>`;
 }
+const escapeText = (value) =>
+  String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const entry = (title, text) => `<div class="entry"><b>${title}</b><span>${text}</span></div>`;
 
 export function panelContent(page, g, profile) {
@@ -29,18 +32,44 @@ export function panelContent(page, g, profile) {
         logo +
         eyebrow(paused ? 'Flight paused · W' + g.wave : 'Polar Circuit   /   Best ' + profile.best) +
         `<h1>XENO <i>BEAT</i></h1>
-        <p>Steer through the fleet. Guns fire on the beat.<br>Tap Space or the beat meter for bonus Pulse shots.</p>
-        ${select('mode', 'New run', ['Arcade', 'Survival', 'Autopilot'])}
+        <p>Steer through the fleet. Guns fire on the beat.<br>Steer into a capsule to upgrade in flight.</p>
+        ${select('mode', 'New run', ['Arcade', 'Daily', 'Song Run', 'Endless', 'Survival', 'Autopilot'])}
+        <label>Ship<select id="ship">${ships.map(([name, waves], i) => '<option value="' + i + '" ' + (profile.waves < waves ? 'disabled' : '') + '>' + name + (profile.waves < waves ? ' · ' + waves + ' waves' : '') + '</option>').join('')}</select></label>
+        <small id="trait"></small>
         <button class="primary" id="go">${paused ? 'Resume' : 'Launch  ›'}</button>
         <div class="row"><button id="songs">♫ Music</button><button id="settings">Settings</button></div>
         <div class="row"><button id="help">How to play</button><button id="profile">Pilot log</button></div>
+        <button id="scores" class="sub">Leaderboard</button><br>
         ${
           paused
-            ? '<button id="restart" class="sub">Restart run</button>'
+            ? '<button id="restart" class="sub">Restart run</button><button id="quit" class="sub">End run</button>'
             : '<small id="hint">Arcade · 10 waves</small>'
         }`
       );
     }
+    case 'scores':
+      return (
+        eyebrow('Personal records · this browser') +
+        '<h2>Leaderboard</h2>' +
+        (profile.scores
+          .map((s, i) =>
+            entry(
+              '#' + (i + 1) + ' · ' + s.score,
+              escapeText(s.mode) + ' · W' + s.wave + ' · ' + escapeText(s.date)
+            )
+          )
+          .join('') || '<p>Finish a manual run to place your score.</p>') +
+        '<h3>Daily challenges</h3>' +
+        entry('Today', today() + ' UTC') +
+        profile.daily
+          .slice(0, 7)
+          .map((s) => entry(escapeText(s.name), s.score + ' pts'))
+          .join('') +
+        '<h3>Song records</h3>' +
+        (profile.songs.map((s) => entry(escapeText(s.name), s.score + ' pts')).join('') ||
+          '<p>Start a Song Run to set your first record.</p>') +
+        back
+      );
     case 'songs':
       return (
         eyebrow('Audio deck') +
@@ -48,7 +77,7 @@ export function panelContent(page, g, profile) {
         <span id="title"></span>
         <button class="card" id="pick"><b>+ Load MP3s</b>Play one track or select a local playlist.</button>
         <div class="row"><button id="next">Next ▶</button><button id="resetSong">Default</button></div>
-        <p>Files stay on your device. Guns fire automatically while the track is being analyzed.</p>` +
+        <p id="songHelp">Files stay on your device. Guns fire automatically while the track is being analyzed.</p>` +
         back
       );
     case 'settings':
@@ -57,6 +86,7 @@ export function panelContent(page, g, profile) {
         '<h2>Settings</h2>' +
         '<label>Music<input id="vol" type="range" min="0" max="1" step=".01"></label>' +
         '<label>Effects<input id="fx" type="range" min="0" max=".4" step=".01"></label>' +
+        '<label>Beat delay <output id="offsetValue"></output><input id="latency" type="range" min="-200" max="350" step="5"></label><small>Increase if the beat light appears before the sound.</small>' +
         select('quality', 'Lighting', ['auto', 'fast', 'balanced', 'ultra']) +
         select('renderer', 'Bloom', ['Auto', 'Canvas2D', 'WebGPU']) +
         '<label>Reduce motion and flashes<input id="reduced" type="checkbox"></label>' +
@@ -72,6 +102,34 @@ export function panelContent(page, g, profile) {
         entry(
           'Space',
           'Tap Space or the beat meter in time. Every four perfect taps adds a score multiplier. Hold for faster fire without music.'
+        ) +
+        entry(
+          'Defense',
+          'Red beat marks show when enemies will fire. Every fourth perfect tap clears nearby shots. Adjust beat delay in Settings to match your speakers.'
+        ) +
+        entry(
+          'Refits',
+          'Steer into one of three lanes. The closest capsule applies if you miss. Each lasts for the run.'
+        ) +
+        entry(
+          'Pickups',
+          'Catch colored drops for rapid fire, extra shots, chain lightning, repairs, shields, freeze, immunity or a surprise. Gold crystals give points.'
+        ) +
+        entry(
+          'FEVER',
+          'Kills, grazes and timed taps charge 16 beats of automatic rapid fire and double points.'
+        ) +
+        entry(
+          'Convoys',
+          'Linked enemies snake down the arena. Destroy a middle segment and the tail turns into a second squad.'
+        ) +
+        entry(
+          'Threats',
+          'Break cyan shield generators. Orange bombs chain. Watch for charging reindeer, vanishing elves, pickup thieves and gold aces.'
+        ) +
+        entry(
+          'Modes',
+          'Daily uses the same UTC seed, ship and music for everyone. Song Run builds ten waves from your selected track. Endless starts with three lives, Survival with one.'
         ) +
         entry('Shift', 'Dash in your last direction. On-beat dashes recharge twice as fast.') +
         entry('E', 'Nova clears hostile shots. Tap the upper arena to aim. Time it for extra damage.') +
@@ -100,15 +158,6 @@ export function panelContent(page, g, profile) {
         back
       );
     }
-    case 'upgrade':
-      return (
-        eyebrow('Wave ' + g.wave + ' cleared') +
-        '<h2>Choose a refit</h2>' +
-        g.options
-          .map(([name, info], i) => `<button id="u${i}" class="card"><b>${name}</b>${info}</button>`)
-          .join('') +
-        '<p id="toast"></p>'
-      );
     default:
       return (
         logo +
@@ -141,7 +190,23 @@ export function hud(g, audio, award) {
     $('health').value = boss.hp;
   }
   label('cycle', g.weapon);
-  label('notice', award || (g.noticeTime > 0 ? g.notice : ''));
+  label(
+    'notice',
+    g.refit
+      ? g.trains.length
+        ? 'SERPENT CONVOY  ·  STEER TO CHOOSE'
+        : 'STEER TO CHOOSE  ·  NEAREST AUTO-EQUIPS'
+      : award || (g.noticeTime > 0 ? g.notice : '')
+  );
+  label(
+    'buffs',
+    Object.entries(g.buffs)
+      .map(([name, t]) => name + ' ' + Math.ceil(t))
+      .join('  ·  ')
+  );
+  $('fever').classList.toggle('hot', !!g.fever);
+  $('fever').style.setProperty('--energy', (g.fever ? g.fever / 16 : g.meter / 100) * 100 + '%');
+  label('fever', g.fever ? 'FEVER ×2  /  ' + g.fever + ' BEATS' : 'FEVER  ' + Math.floor(g.meter) + '%');
   label('track', audio.label);
   for (const key of ['dash', 'nova']) {
     const button = $(key);
@@ -159,6 +224,16 @@ export function hud(g, audio, award) {
     const tick = $('ticks').children[i];
     const next = i === r.count % 4;
     const active = r.count && i === (r.count - 1) % 4;
-    tick.className = active ? 'on' : next ? 'next' : '';
+    const attack =
+      !r.fallback &&
+      g.invaders.some(
+        (o) =>
+          o.warn > 0 &&
+          o.cue?.grid === r.beats &&
+          o.cue.index % 4 === i &&
+          o.cue.index >= r.cursor &&
+          o.cue.index < r.cursor + 4
+      );
+    tick.className = (active ? 'on' : next ? 'next' : '') + (attack ? ' incoming' : '');
   }
 }

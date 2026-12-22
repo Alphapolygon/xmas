@@ -430,3 +430,85 @@ footer {
     display: block;
   }
 }
+
+#fever,
+#buffs {
+  position: absolute;
+  text-align: center;
+  pointer-events: none;
+  font: bold 2.45cqw/1.5 monospace;
+  letter-spacing: 0.08em;
+  color: #bcdffe;
+  text-shadow: 0 1px 3px #010817;
+}
+#fever {
+  width: 94%;
+  left: 3%;
+  top: 9.2%;
+  border-radius: 1.6cqw;
+  background: linear-gradient(90deg, #13656d var(--energy), #061527da var(--energy));
+  border: 1px solid #47708f88;
+}
+#fever.hot {
+  color: white;
+  background: linear-gradient(90deg, #a12767 var(--energy), #451947 var(--energy));
+}
+#arena #boss {
+  top: 11.9%;
+}
+#arena #notice {
+  top: 12.4%;
+  font-size: 2.6cqw;
+}
+#arena #boss:not([hidden]) + #notice {
+  top: 16.3%;
+}
+#buffs {
+  bottom: 10.1%;
+  width: 100%;
+  color: #ffdc88;
+}
+#hint,
+.entry,
+#trait {
+  overflow-wrap: anywhere;
+}
+#trait {
+  display: block;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#panel #scores {
+  min-height: 32px;
+  padding: 3px 8px;
+  color: var(--ice);
+}
+#panel .crest {
+  width: 17cqw;
+}
+#panel h1 {
+  font-size: 11.7cqw;
+}
+#panel p {
+  margin: 8px 0 12px;
+}
+#panel .primary {
+  margin: 10px 0;
+}
+
+#ticks i.incoming {
+  outline: 2px solid #ff585f;
+  position: relative;
+}
+#ticks i.incoming::after {
+  content: '';
+  position: absolute;
+  left: 36%;
+  top: -1.6cqw;
+  border: 1cqw solid transparent;
+  border-top-color: #ff8c90;
+}
+#offsetValue {
+  color: var(--ice);
+  font: 12px monospace;
+}

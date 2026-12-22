@@ -1,4 +1,7 @@
-import { choices, clamp, entry, erode, volley, weapons } from './combat.js';
+import { isConvoy, linkFleet, sever } from './convoy.js';
+import { drop, drift, newLanes, takeRefit } from './loot.js';
+import { remix, seeded, today, songRoute } from './routes.js';
+import { clamp, entry, erode, volley, weapons } from './combat.js';
 import { formation, moveFleet, sectors } from './fleet.js';
 import { PERFECT } from './rhythm.js';
 
@@ -6,14 +9,41 @@ const center = (o) => o.x + o.w / 2;
 
 export class Game {
   constructor({ random = Math.random, tone = () => {}, progress = () => {} } = {}) {
-    this.random = random;
+    this.baseRandom = random;
     this.tone = tone;
     this.progress = progress;
     this.start('Arcade');
     this.screen = 'menu';
   }
 
-  start(mode) {
+  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit' } = {}) {
+    this.day = day;
+    this.ship = mode === 'Daily' ? 0 : ship;
+    this.track = track;
+    this.clock = null;
+    this.route = mode === 'Song Run' ? songRoute(beats) : [];
+    this.random =
+      mode === 'Daily'
+        ? seeded(day)
+        : mode === 'Song Run'
+          ? seeded(this.route.map((s) => s.seed).join('|'))
+          : this.baseRandom;
+    this.level = 1;
+    this.meter = this.fever = this.shake = this.entrance = this.encore = 0;
+    this.echoShot = 0;
+    this.refit = null;
+    this.loot = [];
+    this.texts = [];
+    this.fragments = [];
+    this.buffs = {};
+    this.sparks = [];
+    this.explosions = [];
+    this.flares = [];
+    this.arcs = [];
+    this.ending = false;
+    this.beatLength = 0.387;
+    this.lastBeat = -1;
+    this.beatNo = 0;
     this.mode = mode;
     this.lastTap = null;
     this.tapTime = -Infinity;
@@ -36,6 +66,7 @@ export class Game {
       damage: 1,
       boost: 0,
       muzzleFlash: 0,
+      parry: 0,
       muzzleRgb: [0.2, 1, 0.95],
       hitFlash: 0,
       resonance: 0,
@@ -45,6 +76,9 @@ export class Game {
       bounces: 0,
       crit: 0,
     };
+    if (this.ship === 1) this.p.shield = this.p.max = 90;
+    if (this.ship === 2) this.p.boost = 2;
+    if (this.ship === 3) this.p.drones = 1;
     this.deploy(1);
   }
 
@@ -57,13 +91,21 @@ export class Game {
     this.bossTimer = 1.6;
     this.hazardTimer = 3;
     this.bullets = [];
-    this.explosions = [];
-    this.sparks = [];
-    this.flares = [];
-    this.arcs = [];
+    this.section = this.route[n - 1];
+    this.waveBeat = 0;
+    this.entrance = n > 1 ? 1.35 : 0;
+    this.entryWait = n > 1 && n % 5 === 0 ? 0.45 : 0;
+    this.echoShot = 0;
     this.echo = null;
     this.saucer = { active: false, x: -0.1, y: 0.145, w: 0.085, h: 0.032, timer: 8 };
     this.invaders = formation(n);
+    if (this.section || this.mode === 'Daily')
+      this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
+    this.trains = isConvoy(this) ? linkFleet(this) : [];
+    for (const o of this.invaders) {
+      o.home = o.y;
+      if (this.entrance) o.y -= 0.53;
+    }
     const bunkers = (this.bunkers = []);
     for (const x of [0.16, 0.386, 0.614, 0.84]) {
       const cells = new Uint8Array(48 * 24);
@@ -75,7 +117,13 @@ export class Game {
       bunkers.push({ x: x - 0.065, y: 0.725, w: 0.13, h: 0.064, cells });
     }
     this.screen = 'play';
-    this.message('W' + n + ' · ' + sectors[this.stage - 1] + (n % 5 ? '' : ' · Break both green nodes'));
+    this.message(
+      'W' +
+        n +
+        ' · ' +
+        (this.trains.length ? 'Serpent convoy · Break the chain' : sectors[this.stage - 1]) +
+        (n % 5 ? '' : ' · Break both green nodes')
+    );
     this.progress('wave', this);
   }
 
@@ -85,7 +133,7 @@ export class Game {
   }
 
   get multiplier() {
-    return 1 + Math.min(4, Math.floor(this.combo / 4));
+    return (this.fever ? 2 : 1) * (1 + Math.min(4, Math.floor(this.combo / 4)));
   }
 
   finish(win) {
@@ -94,16 +142,43 @@ export class Game {
   }
 
   clear() {
-    if (this.mode === 'Arcade' && this.wave === 10) return this.finish(true);
-    this.options = choices(this.p, this.random);
-    this.screen = 'upgrade';
-    this.progress('clear', this);
+    this.bullets.length = 0;
+    this.echo = null;
+    if (this.refit) takeRefit(this, clamp(Math.round((this.p.x - 0.18) / 0.32), 0, 2));
+    this.ending = this.wave === 10 && ['Arcade', 'Song Run', 'Daily'].includes(this.mode);
+    if (this.wave % 5 === 0) {
+      this.encore = 1.35;
+      this.saucer.active = false;
+      this.shake = 0.7;
+      this.message('SANTA PRIME  /  SHATTERED');
+      this.tone(470, 36, 1.1);
+      return;
+    }
+    this.advance();
   }
 
-  refit(index) {
-    if (this.screen !== 'upgrade') return;
-    this.options[index][2](this.p);
+  advance() {
+    if (this.ending) return this.finish(true);
+    this.progress('clear', this);
+    this.refit = newLanes(this);
     this.deploy(this.wave + 1);
+  }
+
+  float(x, y, text, color = '#ffed9a') {
+    this.texts.push({ x: clamp(x, 0.13, 0.87), y, text, color, life: 1 });
+    if (this.texts.length > 16) this.texts.shift();
+  }
+
+  charge(points) {
+    if (this.fever) return;
+    this.meter = clamp(this.meter + points, 0, 100);
+    if (this.meter >= 100) {
+      this.meter = 0;
+      this.fever = 16;
+      this.feverStarted = false;
+      this.tone(360, 1440, 0.32);
+      this.float(0.5, 0.62, 'FEVER ×2', '#ff93ef');
+    }
   }
 
   damage(amount) {
@@ -111,6 +186,8 @@ export class Game {
     if (p.immune > 0) return;
     this.combo = 0;
     this.hitsTaken++;
+    this.shake = 0.28;
+    this.charge(-10);
     p.regen = 3;
     p.immune = 0.8;
     p.hitFlash = 1;
@@ -156,19 +233,52 @@ export class Game {
     if (sparks.length > 90) sparks.splice(0, sparks.length - 90);
   }
 
+  entering(o) {
+    return this.entrance > 0 && (o.y < 0.14 || this.trains.length > 0);
+  }
+
   hit(o, amount, splash = true) {
     if (o.hp <= 0 || (o.kind === 4 && this.invaders.some((i) => i.kind === 5))) return;
+    if (o.vanish > 0 || this.entering(o)) return;
+    if (
+      o.role !== 'guard' &&
+      this.invaders.some(
+        (i) => i.role === 'guard' && Math.hypot(center(i) - center(o), i.y - o.y) < 0.135
+      )
+    ) {
+      o.block = 0.18;
+      return;
+    }
     o.hitFlash = 1;
     o.hp -= amount;
     if (o.hp > 0.00001) return;
+    if (this.trains.length) sever(this, o);
     this.invaders.splice(this.invaders.indexOf(o), 1);
-    this.score += o.kind * 50 * this.multiplier;
+    const points = (o.role === 'ace' ? 500 : o.kind * 50) * this.multiplier;
+    this.score += points;
+    this.float(center(o), o.y, '+' + points);
+    this.charge(6);
+    drop(this, o);
+    if (o.kind === 4) this.finaleX = center(o);
+    if (o.role === 'bomb' || o.role === 'ace') this.shake = 0.3;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.257 + this.elapsed;
+      this.fragments.push({
+        x: center(o),
+        y: o.y,
+        vx: Math.cos(a) * 0.24,
+        vy: Math.sin(a) * 0.18 - 0.14,
+        angle: a,
+        life: 1,
+      });
+    }
+    if (this.fragments.length > 96) this.fragments.splice(0, this.fragments.length - 96);
     this.explode(center(o), o.y + o.h / 2);
     this.tone(300, 42, 0.16, 0.65);
-    if (splash && this.p.splash) {
+    if ((splash && this.p.splash) || o.role === 'bomb') {
       for (const near of [...this.invaders]) {
         if (Math.hypot(center(near) - center(o), near.y - o.y) < 0.14) {
-          this.hit(near, this.p.splash, false);
+          this.hit(near, this.p.splash + (o.role === 'bomb' ? 3 : 0), false);
         }
       }
     }
@@ -187,6 +297,7 @@ export class Game {
   nova(x = this.p.x, y = 0.4, perfect = false) {
     if (this.screen !== 'play' || this.p.nova > 0) return;
     this.p.nova = 9 / (1 + this.p.boost * 0.25);
+    this.shake = 0.22;
     this.blast(x, y, perfect ? 5 : 3);
     if (this.p.echo) this.echo = { x, y, delay: 0.5 };
   }
@@ -208,11 +319,21 @@ export class Game {
     this.lastTap = beat;
     this.tapTime = this.elapsed;
     if (rhythm.distance > PERFECT) {
+      this.charge(-3);
       this.combo = 0;
       this.perfectTime = 0;
       return;
     }
     this.combo++;
+    this.charge(5);
+    // Four consecutive perfect taps deflect nearby hostile fire.
+    if (this.combo % 4 === 0) {
+      this.bullets = this.bullets.filter(
+        (b) => b.fromPlayer || Math.hypot((b.x - this.p.x) * 0.5625, b.y - this.p.y) > 0.16
+      );
+      this.p.parry = 0.3;
+      this.float(this.p.x, 0.79, 'DEFLECT', '#83f9ff');
+    }
     this.perfectTime = 0.22;
     const p = this.p;
     p.shield = Math.min(p.max, p.shield + p.resonance);
@@ -226,15 +347,19 @@ export class Game {
   shoot(x, y, shot, friendly = false) {
     if (this.bullets.length >= 110) return;
     const rgb = !friendly ? [1, 0.13, 0.32] : shot.rail ? [1, 0.75, 0.1] : [0.1, 1, 0.95];
-    const hex = !friendly
-      ? shot.hazard
-        ? '#ff8b38'
-        : '#ff2459'
-      : shot.rail
-        ? '#ffd35a'
-        : shot.weapon === 'Arc'
-          ? '#ce9aff'
-          : '#42fffc';
+    const rainbow = ['#ff79cb', '#ffe764', '#5dff9d', '#66e4ff', '#bf8fff'];
+    const hex =
+      friendly && this.fever
+        ? rainbow[(this.beatNo + this.bullets.length) % 5]
+        : !friendly
+          ? shot.hazard
+            ? '#ff8b38'
+            : '#ff2459'
+          : shot.rail
+            ? '#ffd35a'
+            : shot.weapon === 'Arc'
+              ? '#ce9aff'
+              : '#42fffc';
     this.bullets.push({
       ...shot,
       x,
@@ -249,10 +374,17 @@ export class Game {
     });
   }
 
-  fire(beat) {
+  fire(beat, repeat = false) {
     const p = this.p;
     this.flash = 1;
     const shots = volley(this.weapon, beat, p.damage);
+    if (shots.length && this.buffs.Multishot) {
+      for (const vx of [-0.29, 0.29]) shots.push({ vx, vy: -0.92, damage: p.damage * 0.75 });
+    }
+    if (shots.length && !repeat && (this.buffs.Overdrive || this.fever)) {
+      this.echoShot = this.beatLength / 2;
+      this.repeatBeat = beat;
+    }
     if (shots.length) {
       p.muzzleFlash = 1;
       this.tone(beat % 4 === 0 ? 1100 : 810, 180, 0.085, 0.45);
@@ -286,11 +418,11 @@ export class Game {
       return false;
     }
     for (const o of this.invaders) {
-      if (b.hits?.has(o) || entry(b.x, b.y, dx, dy, o) > 1) continue;
+      if (this.entering(o) || o.vanish > 0 || b.hits?.has(o) || entry(b.x, b.y, dx, dy, o) > 1) continue;
       b.hits?.add(o);
       if (b.weapon === 'Frost') o.chill = 1.4;
       this.hit(o, b.damage);
-      if (b.weapon === 'Arc') {
+      if (b.weapon === 'Arc' || this.buffs.Lightning) {
         const near = this.invaders.filter(
           (i) => i !== o && Math.hypot(center(i) - center(o), i.y - o.y) < 0.145
         );
@@ -312,15 +444,40 @@ export class Game {
     return false;
   }
 
-  step(dt, input, beat = 0) {
+  step(dt, input, beat = 0, clock = null) {
+    this.clock = clock;
     if (this.screen !== 'play') return;
-    if (!this.invaders.length) return this.clear();
+    if (!this.invaders.length && !this.encore) this.clear();
+    if (this.screen !== 'play') return;
     const { p, invaders, bullets, saucer } = this;
     this.elapsed += dt;
+    this.shake = Math.max(0, this.shake - dt);
+    this.texts = this.texts.filter((t) => {
+      t.y -= dt * 0.055;
+      return (t.life -= dt * 1.4) > 0;
+    });
+    this.fragments = this.fragments.filter((f) => {
+      f.vy += dt * 0.68;
+      f.angle += dt * 6;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      return (f.life -= dt * 1.2) > 0;
+    });
+    if (beat) {
+      if (this.lastBeat >= 0) this.beatLength = clamp(this.elapsed - this.lastBeat, 0.2, 0.85);
+      this.lastBeat = this.elapsed;
+      this.beatNo++;
+      this.waveBeat++;
+      if (this.fever) {
+        if (this.feverStarted) this.fever--;
+        this.feverStarted = true;
+      } else if (this.elapsed - this.tapTime > this.beatLength * 1.36) this.charge(-0.45);
+    }
+    drift(this, dt);
     this.noticeTime -= dt;
     this.perfectTime -= dt;
     if (this.elapsed - this.tapTime > 1.1) this.combo = 0;
-    for (const k of ['dash', 'nova', 'immune', 'regen', 'hitFlash', 'muzzleFlash']) {
+    for (const k of ['dash', 'nova', 'immune', 'regen', 'hitFlash', 'muzzleFlash', 'parry']) {
       const rate = k === 'muzzleFlash' ? 6 : k === 'hitFlash' ? 4 : 1;
       p[k] = Math.max(0, p[k] - dt * rate);
     }
@@ -332,7 +489,7 @@ export class Game {
     }
 
     let dir = input.drag == null ? input.dir : clamp((input.drag - p.x) * 20, -1, 1);
-    if (this.mode === 'Autopilot') {
+    if (this.mode === 'Autopilot' && invaders.length && !this.refit) {
       const rank = (o) => o.y - Math.abs(center(o) - p.x);
       const target =
         invaders.find((o) => o.kind === 5) || invaders.reduce((a, b) => (rank(a) > rank(b) ? a : b));
@@ -343,11 +500,35 @@ export class Game {
       if (danger) dir = danger.x < p.x ? 1 : -1;
     }
     if (dir) p.dir = Math.sign(dir);
-    p.x = clamp(p.x + dt * 0.65 * dir, 0.035, 0.965);
-    if (beat) this.fire(beat);
-    moveFleet(this, dt);
+    p.x = clamp(p.x + dt * (this.ship === 0 ? 0.73 : 0.65) * dir, 0.035, 0.965);
+    if (this.encore) {
+      const last = this.encore;
+      this.encore = Math.max(0, last - dt);
+      if (Math.floor(last * 9) !== Math.floor(this.encore * 9))
+        this.explode(
+          (this.finaleX ?? 0.5) + 0.1 * Math.sin(last * 16),
+          0.29 + 0.08 * Math.cos(last * 19),
+          [1, 0.48, 0.2],
+          '#ffad77',
+          0.44,
+          20
+        );
+      if (!this.encore) {
+        this.advance();
+        return;
+      }
+    } else {
+      if (this.echoShot > 0 && (this.echoShot -= dt) <= 0) this.fire(this.repeatBeat, true);
+      if (beat) this.fire(beat);
+      if (this.entrance > 0) {
+        if (beat) this.entryWait = 0;
+        if (this.entryWait > 0) this.entryWait -= dt;
+        else this.entrance = Math.max(0, this.entrance - dt);
+        for (const o of invaders) o.y = o.home - 0.53 * (this.entrance / 1.35) ** 2;
+      } else moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
+    }
     if (this.screen !== 'play') return;
-    if (!saucer.active && (saucer.timer -= dt) <= 0) {
+    if (!this.encore && !saucer.active && (saucer.timer -= dt) <= 0) {
       Object.assign(saucer, { active: true, x: -0.1, hp: 2, timer: 16 });
     }
     if (saucer.active && (saucer.x += dt * 0.15) > 1) saucer.active = false;
@@ -356,6 +537,20 @@ export class Game {
         spent = this.collide(b, dt);
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      if (
+        !spent &&
+        !b.fromPlayer &&
+        !b.grazed &&
+        b.y > p.y + 0.017 &&
+        b.y < p.y + 0.03 &&
+        Math.abs(b.x - p.x) < 0.058 &&
+        !p.immune
+      ) {
+        b.grazed = true;
+        this.score += 35 * this.multiplier;
+        this.charge(7);
+        this.float(p.x, 0.81, 'GRAZE +' + 35 * this.multiplier, '#88fcff');
+      }
       if (b.bounces && (b.x < 0 || b.x > 1)) {
         b.bounces--;
         b.vx *= -1;

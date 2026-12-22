@@ -56,3 +56,25 @@ test('frame skips do not replay old shots or fire twice on one beat', () => {
   assert.equal(rhythm.update(dt, grid[400]), false);
   assert.equal(rhythm.update(dt, grid[500] + 0.22), false);
 });
+
+test('input judgement samples the media time without consuming the next volley', () => {
+  const r = new Rhythm();
+  r.reset([0.1, 0.5, 0.9, 1.3]);
+  r.update(dt, 0.36);
+  const a = r.judge(0.48),
+    b = r.judge(0.53);
+  assert.ok(a.distance < 0.03 && b.distance < 0.04);
+  assert.equal(a.phase, 1);
+  assert.equal(b.phase, 0);
+  assert.equal(r.cursor, 1);
+  assert.ok(r.update(dt, 0.53));
+});
+
+test('enemy cues wait for enough reaction time and skip long musical gaps', () => {
+  const r = new Rhythm();
+  r.reset([0, 0.4, 0.8, 1.2, 6]);
+  r.update(dt, 0.01);
+  assert.equal(r.cue(0.52).index, 2);
+  r.update(dt, 1.2);
+  assert.equal(r.cue(0.52), null);
+});

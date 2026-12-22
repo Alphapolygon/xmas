@@ -1,3 +1,4 @@
+import { ships, today } from './routes.js';
 import { Soundtrack } from './audio.js';
 import { weapons, clamp } from './combat.js';
 import { Game } from './game.js';
@@ -8,6 +9,7 @@ import { $, label, hud, panelContent } from './ui.js';
 
 const settings = {
   music: 0.67,
+  latency: 0,
   effects: 0.12,
   quality: 'auto',
   renderer: 'Auto',
@@ -25,6 +27,7 @@ try {
   /* Storage is optional. */
 }
 if (!liveries[profile.paint] || liveries[profile.paint][2] > profile.waves) profile.paint = 0;
+if (!ships[profile.ship] || ships[profile.ship][1] > profile.waves) profile.ship = 0;
 function save() {
   try {
     localStorage.setItem('polarPilot', JSON.stringify({ settings, profile }));
@@ -73,7 +76,14 @@ function resume() {
 function start() {
   awardTime = 0;
   award = '';
-  game.start(mode);
+  if (mode === 'Daily' && audio.files.length) audio.select([]);
+  if (mode === 'Song Run' && audio.rhythm.beats.length < 8) {
+    panel('songs');
+    label('songHelp', 'Song Run needs at least eight beats. Wait for analysis or choose another track.');
+    return;
+  }
+  audio.repeatOne = mode === 'Song Run';
+  game.start(mode, { ship: profile.ship, beats: audio.rhythm.beats, track: audio.name });
   audio.rewind();
   resume();
 }
@@ -101,12 +111,24 @@ function panel(name) {
   if ($('mode')) {
     const select = $('mode');
     select.value = mode;
+    const ship = $('ship');
+    ship.onchange = () => {
+      profile.ship = Number(ship.value);
+      label('trait', ships[profile.ship][2]);
+      save();
+    };
     select.onchange = () => {
       mode = select.value;
+      ship.disabled = mode === 'Daily';
+      ship.value = ship.disabled ? 0 : profile.ship;
+      label('trait', ship.disabled ? 'Daily · Comet + Polar Circuit' : ships[profile.ship][2]);
       label(
         'hint',
         {
           Arcade: 'Arcade · 10 waves',
+          Endless: 'Endless · Three lives · Escalating waves',
+          Daily: today() + ' UTC · Seeded challenge',
+          'Song Run': '10 waves from ' + audio.name,
           Survival: 'Survival · One life',
           Autopilot: 'Autopilot · Practice without rewards',
         }[mode]
@@ -121,7 +143,7 @@ function panel(name) {
     start();
   });
   bind('home', () => panel('menu'));
-  for (const id of ['help', 'settings', 'profile', 'songs']) bind(id, () => panel(id));
+  for (const id of ['help', 'settings', 'profile', 'songs', 'scores']) bind(id, () => panel(id));
   bind('back', back);
   bind('pick', () => $('files').click());
   bind('next', () => audio.next());
@@ -142,19 +164,23 @@ function panel(name) {
       if (!field) continue;
       const prop = field.type === 'checkbox' ? 'checked' : 'value';
       field[prop] = settings[key];
+      label('offsetValue', settings.latency + ' ms');
       field.oninput = () => {
         settings[key] = field.type === 'range' ? Number(field.value) : field[prop];
+        label('offsetValue', settings.latency + ' ms');
         applySettings();
         save();
       };
     }
   }
-  for (let i = 0; i < 3; i++)
-    bind('u' + i, () => {
-      awardTime = 0;
-      game.refit(i);
-      resume();
-    });
+  if (name === 'songs' && game.screen === 'paused' && ['Daily', 'Song Run'].includes(game.mode)) {
+    for (const id of ['next', 'pick', 'resetSong']) $(id).disabled = true;
+    label('songHelp', 'Music is fixed during this run. Return to the menu to change it.');
+  }
+  bind('quit', () => {
+    game.finish(false);
+    panel('menu');
+  });
 }
 
 $('files').onchange = (e) => {
@@ -162,7 +188,9 @@ $('files').onchange = (e) => {
   e.target.value = '';
   if (files.length) audio.select(files);
 };
-const perfect = () => !audio.rhythm.fallback && audio.rhythm.distance <= PERFECT;
+const songTime = () => audio.media.currentTime - settings.latency / 1000;
+const timing = () => audio.rhythm.judge(songTime());
+const perfect = () => timing().distance <= PERFECT;
 bind('pause', () => panel('paused'));
 bind('music', () => panel('songs'));
 bind('cycle', () => (game.weapon = weapons[(weapons.indexOf(game.weapon) + 1) % weapons.length]));
@@ -170,10 +198,10 @@ bind('dash', () => game.dash(perfect()));
 bind('nova', () => game.nova(undefined, undefined, perfect()));
 $('beat').onpointerdown = (e) => {
   e.preventDefault();
-  game.tap(audio.rhythm);
+  game.tap(timing());
 };
 bind('beat', (e) => {
-  if (!e.detail) game.tap(audio.rhythm);
+  if (!e.detail) game.tap(timing());
 });
 
 window.onkeydown = (e) => {
@@ -187,7 +215,7 @@ window.onkeydown = (e) => {
   if (e.code === 'Space') e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === 'Space') game.tap(audio.rhythm);
+  if (e.code === 'Space') game.tap(timing());
   if (e.key === 'Shift') game.dash(perfect());
   if (e.code === 'KeyE') game.nova(undefined, undefined, perfect());
   if (weapons[+e.key - 1]) game.weapon = weapons[+e.key - 1];
@@ -234,11 +262,11 @@ function loop(now) {
     input.dir =
       Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'));
-    const time = audio.media.currentTime;
+    const time = songTime();
     while (acc >= dt && game.screen === 'play') {
       const r = audio.rhythm;
       const pulse = r.update(dt, time, keys.has('Space'));
-      game.step(dt, input, pulse ? r.count : 0);
+      game.step(dt, input, pulse ? r.count : 0, r);
       awardTime -= dt;
       acc -= dt;
     }

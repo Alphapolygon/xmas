@@ -12,7 +12,10 @@ function setup(wave = 1) {
     random: () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
   });
   g.start('Arcade');
-  if (wave !== 1) g.deploy(wave);
+  if (wave !== 1) {
+    g.deploy(wave);
+    while (g.entrance > 0) g.step(1 / 120, { dir: 0 });
+  }
   return g;
 }
 
@@ -28,7 +31,10 @@ test('arming a pending attack never resets its countdown', () => {
 for (const wave of [8, 9, 10, 11, 15]) {
   test('a lone enemy fires on wave ' + wave, () => {
     const g = setup(wave);
-    g.invaders.splice(1);
+    for (const o of g.invaders.slice(1)) {
+      if (g.trains.length) g.hit(o, 100);
+      else g.invaders.splice(g.invaders.indexOf(o), 1);
+    }
     let attacks = 0;
     g.shoot = (x, y, shot) => {
       if (!shot.hazard) attacks++;
@@ -52,6 +58,8 @@ test('boss requires both nodes, enters overdrive and ends Arcade', () => {
   assert.equal(g.phase, 3);
   g.hit(boss, 100);
   g.step(0.01, {});
+  assert.ok(g.encore > 0);
+  for (let i = 0; i < 180; i++) g.step(1 / 120, { dir: 0 });
   assert.equal(g.screen, 'won');
 });
 
@@ -61,8 +69,8 @@ test('Survival continues past ten waves and ends on the first lost life', () => 
   g.deploy(10);
   g.invaders.length = 0;
   g.step(0.01, {});
-  assert.equal(g.screen, 'upgrade');
-  g.refit(0);
+  assert.equal(g.screen, 'play');
+  for (let i = 0; i < 180; i++) g.step(1 / 120, { dir: 0 });
   assert.equal(g.wave, 11);
   g.damage(200);
   assert.equal(g.screen, 'lost');
@@ -134,7 +142,7 @@ test('all weapons clear the opening formation under seeded Autopilot', () => {
     g.weapon = weapon;
     let next = 0.114,
       count = 0;
-    for (let i = 0; i < 120 * 120 && g.screen === 'play'; i++) {
+    for (let i = 0; i < 120 * 120 && g.screen === 'play' && g.wave === 1; i++) {
       let beat = 0;
       if (i / 120 >= next) {
         beat = ++count;
@@ -142,6 +150,7 @@ test('all weapons clear the opening formation under seeded Autopilot', () => {
       }
       g.step(1 / 120, { dir: 0 }, beat);
     }
-    assert.equal(g.screen, 'upgrade', weapon);
+    assert.equal(g.wave, 2, weapon);
+    assert.equal(g.screen, 'play');
   }
 });

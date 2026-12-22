@@ -28,6 +28,28 @@ export class Rhythm {
     this.distance = Infinity;
   }
 
+  // Evaluate player input at event time instead of the previous animation frame.
+  judge(time) {
+    if (this.fallback) return { fallback: true, distance: Infinity };
+    let count = this.cursor;
+    while (count > 0 && this.beats[count - 1] > time) count--;
+    while (count < this.beats.length && this.beats[count] <= time) count++;
+    const since = time - (this.beats[count - 1] ?? -Infinity);
+    const until = (this.beats[count] ?? Infinity) - time;
+    return { count, phase: until < since ? 1 : 0, distance: Math.min(since, until), fallback: false };
+  }
+
+  // Reserve the first audible beat that gives the player enough reaction time.
+  cue(lead) {
+    if (this.fallback) return null;
+    for (let i = this.cursor; i < this.beats.length; i++) {
+      const delay = this.beats[i] - this.lastTime;
+      if (delay > lead + 0.78) return null;
+      if (delay >= lead) return { time: this.beats[i], index: i, grid: this.beats };
+    }
+    return null;
+  }
+
   update(dt, time, boost = false) {
     if (time < this.lastTime) this.reset(this.beats);
     this.stalled = this.lastTime === time ? this.stalled + dt : 0;

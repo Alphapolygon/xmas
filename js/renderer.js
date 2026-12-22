@@ -1,7 +1,9 @@
+import { createSky, badges, roles, effects } from './space.js';
 import { clamp } from './combat.js';
 import { createBloom } from './bloom.js';
 
 export function createRenderer(canvas, overlay) {
+  const sky = createSky();
   const ctx = canvas.getContext('2d', { alpha: false });
   const display = createBloom(overlay);
   const QUALITY_PRESETS = {
@@ -282,7 +284,8 @@ export function createRenderer(canvas, overlay) {
     const x = (o.x + o.w / 2) * w,
       y = (o.y + o.h / 2) * h,
       k = o.kind,
-      c = colors[k];
+      c = roles[o.role] || colors[k];
+    if (o.vanish > 0) return;
     ctx.save();
     if (o.warn > 0) {
       ctx.strokeStyle = '#ff427a';
@@ -392,7 +395,9 @@ export function createRenderer(canvas, overlay) {
         o.dirty = false;
       }
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(tiles.get(o), o.x * w, o.y * h, o.w * w, o.h * h);
+      const build = reduced ? 1 : 1 - state.entrance / 1.35;
+      if (build > 0)
+        ctx.drawImage(tiles.get(o), 0, 0, 48, 24 * build, o.x * w, o.y * h, o.w * w, o.h * h * build);
       ctx.imageSmoothingEnabled = true;
     }
     for (const arc of state.arcs) {
@@ -408,6 +413,7 @@ export function createRenderer(canvas, overlay) {
       ctx.fillRect((p.x + (i ? -0.045 : 0.045)) * w - 4, p.y * h - 6, 8, 12);
     }
     for (const o of invaders) enemy(o, w, h);
+    badges(ctx, state, w, h);
     if (saucer.active) enemy({ ...saucer, kind: 5 }, w, h);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -458,6 +464,11 @@ export function createRenderer(canvas, overlay) {
       canvas.height = h;
     }
     ensurePatterns(ctx);
+    ctx.save();
+    if (!reduced && state.shake > 0) {
+      const shake = Math.min(0.4, state.shake) * 8 * dpr;
+      ctx.translate(Math.sin(state.elapsed * 83) * shake, Math.cos(state.elapsed * 113) * shake);
+    }
 
     // -----------------------------------------------------------------------
     // PASS 1: Procedural Orbital Hull Deck, Parallax Stars, Bunkers & Invaders
@@ -498,7 +509,7 @@ export function createRenderer(canvas, overlay) {
     lightCtx.fillRect(0, 0, lw, lh);
     lightCtx.globalCompositeOperation = 'lighter';
 
-    const glowMul = reduced ? 0.52 : 1.28;
+    const glowMul = reduced ? 0.52 : state.fever ? 1.8 : 1.28;
 
     // Player thruster + muzzle light
     drawLightPoly(
@@ -611,6 +622,7 @@ export function createRenderer(canvas, overlay) {
     ctx.imageSmoothingEnabled = true;
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(lightCanvas, 0, 0, w, h);
+    sky(ctx, state, w, h, reduced, contrast);
 
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = reduced ? 0.18 : 0.34;
@@ -620,7 +632,7 @@ export function createRenderer(canvas, overlay) {
     details(w, h);
     ctx.globalCompositeOperation = 'source-over';
     const px = player.x * w,
-      py = player.y * h,
+      py = player.y * h + (reduced ? 0 : player.muzzleFlash * 4 * dpr),
       pw = player.w * w,
       ph = player.h * h;
     ctx.fillStyle = !reduced && player.hitFlash > 0.1 ? '#ff4d6d' : paint;
@@ -633,6 +645,26 @@ export function createRenderer(canvas, overlay) {
     ctx.closePath();
     ctx.fill();
 
+    // Side pods and weapon rails grow as the ship collects upgrades.
+    for (const dir of [-1, 1]) {
+      const wing = state.ship === 1 ? 0.63 : state.ship === 2 ? 0.35 : 0.49;
+      ctx.fillStyle = paint;
+      ctx.fillRect(
+        px + dir * pw * wing - 1.6 * dpr,
+        py - (state.ship === 3 ? 0.35 : 0.08) * ph,
+        3.2 * dpr,
+        0.53 * ph
+      );
+      for (let j = 0; j < Math.min(4, Math.floor(state.level / 2)); j++) {
+        ctx.fillStyle = ['#94faff', '#fff28c', '#ff76b5', '#e7c2ff'][j];
+        ctx.fillRect(
+          px + dir * pw * (0.59 + j * 0.09) - dpr,
+          py + ph * (0.21 - j * 0.06),
+          2 * dpr,
+          ph * 0.25
+        );
+      }
+    }
     // Player Cockpit & Pulsing Thruster
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = '#00f5ff';
@@ -698,6 +730,8 @@ export function createRenderer(canvas, overlay) {
       ctx.fill();
     }
     ctx.globalAlpha = 1.0;
+    ctx.restore();
+    effects(ctx, state, w, h, reduced);
   }
   return function render(game, settings, color, dt) {
     state = game;

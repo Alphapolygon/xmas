@@ -1,9 +1,10 @@
+import { bosses } from './bosses.js';
 import { ships } from './routes.js';
 export const medals = [
   ['First light', 'Clear your first wave'],
   ['In time', 'Reach a perfect streak of 8'],
   ['Unscathed', 'Clear a wave without taking a hit'],
-  ['Node breaker', 'Defeat Santa Prime'],
+  ['Shield breaker', 'Defeat a Christmas boss'],
   ['Deep orbit', 'Reach wave 12 in Survival'],
   ['Polar hero', 'Clear wave 10 in one run'],
 ];
@@ -33,6 +34,9 @@ export const newProfile = () => ({
 export function record(profile, event, game) {
   if (game.mode === 'Autopilot') return [];
   const earned = [];
+  if(event==='wave'&&game.boss&&(game.mode==='Endless'||game.mode==='Survival')){
+    profile.nextBoss=(game.bossOffset+game.wave/5)%bosses.length;
+  }
   function award(id) {
     if (profile.awards.includes(id)) return;
     profile.awards.push(id);

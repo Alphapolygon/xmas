@@ -1,20 +1,13 @@
+import { bosses, swayOffset } from './bosses.js';
+import { moveGround } from './ground.js';
 import { isConvoy, linkFleet, sever } from './convoy.js';
 import { drop, drift, newLanes, takeRefit } from './loot.js';
 import { remix, seeded, today, songRoute } from './routes.js';
-import { clamp, entry, erode, volley, weapons } from './combat.js';
+import { clamp, entry, volley, weapons } from './combat.js';
 import { formation, moveFleet, sectors } from './fleet.js';
 import { PERFECT, KICK, BUILD } from './rhythm.js';
 
 const center = (o) => o.x + o.w / 2;
-
-function restoreShield(o) {
-  for (let i = 0; i < o.cells.length; i++) {
-    const u = Math.abs((i % 48) - 23.5),
-      v = Math.floor(i / 48);
-    o.cells[i] = u <= 18 + v && (v < 13 || u > 7 + (v - 13) * 0.42) ? (v < 4 ? 2 : 1) : 0;
-  }
-  o.dirty = true;
-}
 
 export class Game {
   constructor({ random = Math.random, tone = () => {}, progress = () => {} } = {}) {
@@ -25,7 +18,7 @@ export class Game {
     this.screen = 'menu';
   }
 
-  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit' } = {}) {
+  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit', bossOffset=0 } = {}) {
     this.day = day;
     this.ship = mode === 'Daily' ? 0 : ship;
     this.track = track;
@@ -33,6 +26,10 @@ export class Game {
     this.bass = null;
     this.rise = this.buildCooldown = 0;
     this.route = mode === 'Song Run' ? songRoute(beats) : [];
+    // Daily and song encounters remain reproducible regardless of career history.
+    this.bossOffset=mode==='Daily'||mode==='Song Run'
+      ?Math.floor(seeded(mode==='Daily'?day:this.route.map(s=>s.seed).join('|'))()*bosses.length)
+      :Number.isSafeInteger(bossOffset)&&bossOffset>=0?bossOffset%bosses.length:0;
     this.random =
       mode === 'Daily'
         ? seeded(day)
@@ -94,7 +91,10 @@ export class Game {
     if (this.ship === 1) this.p.shield = this.p.max = 90;
     if (this.ship === 2) this.p.boost = 2;
     if (this.ship === 3) this.p.drones = 1;
+    this.turrets = [];
+    this.tanks = [];
     this.deploy(1);
+    moveGround(this, 0);
   }
 
   deploy(n) {
@@ -111,18 +111,11 @@ export class Game {
     this.bossCharge = false;
     // The overlap timer only attracts dropped crystals. Combat is live from tick one.
     this.magnet = n > 1 ? 0.42 : 0;
-    this.invaders = formation(n);
+    this.invaders = formation(n,this.bossOffset);
+    this.boss=this.invaders[0].boss;
     if (this.section || this.mode === 'Daily')
       this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
     this.trains = isConvoy(this) ? linkFleet(this) : [];
-    // The pair of drifting shields continues through wave changes.
-    if (n === 1)
-      this.bunkers = [0.1, 0.9].map((x, index) => {
-        const cells = new Uint8Array(48 * 24);
-        const shield = { x: x - 0.065, y: 0.57 - index * 0.49, w: 0.13, h: 0.048, cells };
-        restoreShield(shield);
-        return shield;
-      });
     // A new formation can appear around a ship flying near the top.
     if (n > 1 && this.p.y < 0.62) this.p.immune = Math.max(this.p.immune, 0.85);
     this.screen = 'play';
@@ -130,9 +123,9 @@ export class Game {
       'W' +
         n +
         ' · ' +
-        (this.trains.length ? 'Serpent convoy · Break the chain' : sectors[this.stage - 1]) +
-        (n % 5 ? '' : ' · Break both green nodes')
+        (this.trains.length ? 'Serpent convoy · Break the chain' : this.boss?this.boss.name+' · Break both green shields':sectors[this.stage - 1])
     );
+    if(this.boss)this.noticeTime=4.5;
     this.progress('wave', this);
   }
 
@@ -155,7 +148,7 @@ export class Game {
     if (this.wave % 5 === 0) {
       this.encore = 1.35;
       this.shake = 0.32;
-      this.message('SANTA PRIME  /  SHATTERED');
+      this.float(0.5, 0.32, this.boss.name.toUpperCase() + ' DOWN', '#ffed9a');
       this.tone(470, 36, 1.1);
     }
     if (this.wave % 10 === 0) this.float(0.5, 0.56, 'WAVE ' + this.wave + ' CLEARED', '#64ffed');
@@ -233,10 +226,17 @@ export class Game {
     if (sparks.length > 90) sparks.splice(0, sparks.length - 90);
   }
 
+  get targets() {
+    return this.invaders.concat(
+      this.defenses.filter((o) => o.hp > 0 && o.y > 0.1 && o.y < 0.92 && o.x + o.w > 0 && o.x < 1)
+    );
+  }
+
   hit(o, amount, splash = true) {
     if (o.hp <= 0 || (o.kind === 4 && this.invaders.some((i) => i.kind === 5))) return;
     if (o.vanish > 0) return;
     if (
+      !o.ground &&
       o.role !== 'guard' &&
       this.invaders.some(
         (i) => i.role === 'guard' && Math.hypot(center(i) - center(o), i.y - o.y) < 0.135
@@ -248,13 +248,21 @@ export class Game {
     o.hitFlash = 1;
     o.hp -= amount;
     if (o.hp > 0.00001) return;
-    if (this.trains.length) sever(this, o);
-    this.invaders.splice(this.invaders.indexOf(o), 1);
-    const points = (o.role === 'ace' ? 500 : o.kind * 50) * this.multiplier;
+    if (o.ground) {
+      o.hp = 0;
+      o.warn = 0;
+      o.cue = null;
+    } else {
+      if (this.trains.length) sever(this, o);
+      this.invaders.splice(this.invaders.indexOf(o), 1);
+    }
+    const points =
+      (o.tank ? 300 : o.ground ? 200 : o.role === 'ace' ? 500 : o.kind * 50) * this.multiplier;
     this.score += points;
     this.float(center(o), o.y, '+' + points);
     this.charge(6);
-    drop(this, o);
+    if (o.ground) this.loot.push({ x: center(o), y: o.y + o.h / 2, type: -1, vy: 0.32 });
+    else drop(this, o);
     if (o.kind === 4) this.finaleX = center(o);
     if (o.role === 'bomb' || o.role === 'ace') this.shake = 0.3;
     for (let i = 0; i < 5; i++) {
@@ -272,7 +280,7 @@ export class Game {
     this.explode(center(o), o.y + o.h / 2);
     this.tone(300, 42, 0.16, 0.65);
     if ((splash && this.p.splash) || o.role === 'bomb') {
-      for (const near of [...this.invaders]) {
+      for (const near of this.targets) {
         if (Math.hypot(center(near) - center(o), near.y - o.y) < 0.14) {
           this.hit(near, this.p.splash + (o.role === 'bomb' ? 3 : 0), false);
         }
@@ -301,7 +309,7 @@ export class Game {
 
   blast(x, y, damage) {
     this.flares.push({ x, y, r: 0.3, g: 1, b: 0.9, hex: '#5fffe3', life: 1, age: 0 });
-    for (const o of [...this.invaders]) {
+    for (const o of this.targets) {
       if (Math.hypot(center(o) - x, o.y + o.h / 2 - y) < 0.185) this.hit(o, damage);
     }
     this.bullets = this.bullets.filter((b) => b.fromPlayer);
@@ -350,7 +358,7 @@ export class Game {
       friendly && this.fever
         ? rainbow[(this.beatNo + this.bullets.length) % 5]
         : !friendly
-          ? shot.hazard
+          ? shot.hazard || shot.ground
             ? '#ff8b38'
             : '#ff2459'
           : shot.rail
@@ -368,7 +376,7 @@ export class Game {
       rad: 0.21,
       intensity: 0.8,
       hits: shot.rail ? new Set() : null,
-      bounces: friendly ? this.p.bounces : 0,
+      bounces: friendly ? this.p.bounces : shot.bounces??0,
     });
   }
 
@@ -412,7 +420,7 @@ export class Game {
       this.shoot(p.x, p.y - 0.022, shot, true);
     }
     // Tail gun covers fighters that slip behind a forward-flying ship.
-    if (!repeat && shots.length && this.invaders.some((o) => o.y > p.y + 0.02)) {
+    if (!repeat && shots.length && this.targets.some((o) => o.y > p.y + 0.02)) {
       this.shoot(p.x, p.y + 0.02, { vx: 0, vy: 0.82, damage: p.damage * 0.75 }, true);
     }
     if (beat % 2 === 0) {
@@ -422,30 +430,24 @@ export class Game {
     }
   }
 
-  collide(b, dt) {
-    const dx = b.vx * dt,
+  collide(b, dt,sway=0) {
+    const dx = b.vx * dt+sway,
       dy = b.vy * dt;
-    for (const o of this.bunkers) {
-      if (erode(o, b, dx, dy)) {
-        this.explode(b.x, b.y, b.rgb, b.hex, 0.11, 6);
-        if (!b.rail) return true;
-      }
-    }
     const { p, saucer } = this;
     if (!b.fromPlayer) {
       if (entry(b.x, b.y, dx, dy, { x: p.x - 0.022, y: p.y - 0.017, w: 0.044, h: 0.034 }) <= 1) {
-        this.damage(36);
+        this.damage(b.ground ? 24 : 36);
         return true;
       }
       return false;
     }
-    for (const o of this.invaders) {
+    for (const o of this.targets) {
       if (o.vanish > 0 || b.hits?.has(o) || entry(b.x, b.y, dx, dy, o) > 1) continue;
       b.hits?.add(o);
       if (b.weapon === 'Frost') o.chill = 1.4;
       this.hit(o, b.damage);
       if (b.weapon === 'Arc' || this.buffs.Lightning) {
-        const near = this.invaders.filter(
+        const near = this.targets.filter(
           (i) => i !== o && Math.hypot(center(i) - center(o), i.y - o.y) < 0.145
         );
         for (const target of near.slice(0, 2)) {
@@ -515,13 +517,6 @@ export class Game {
     }
     if (!p.regen) p.shield = Math.min(p.max, p.shield + dt * 10);
 
-    for (const shield of this.bunkers) {
-      shield.y += dt * 0.118;
-      if (shield.y > 1) {
-        shield.y -= 1.1;
-        restoreShield(shield);
-      }
-    }
     // Measure both axes in arena widths. Normalize the pair together so
     // the ship keeps the drag heading while slowing down near its target.
     let vertical =
@@ -569,6 +564,7 @@ export class Game {
 
     if (this.echoShot > 0 && (this.echoShot -= dt) <= 0) this.fire(this.repeatBeat, true);
     if (beat) this.fire(beat);
+    moveGround(this, dt);
     moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
     if (this.screen !== 'play') return;
     if (!p.immune) {
@@ -591,8 +587,10 @@ export class Game {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       this.pushFromBass(b);
-      const spent = this.collide(b, dt);
-      b.x += b.vx * dt;
+      const sway=b.sway?swayOffset(b,b.age+dt)-swayOffset(b,b.age):0;
+      if(b.sway)b.age+=dt;
+      const spent = this.collide(b, dt,sway);
+      b.x += b.vx * dt+sway;
       b.y += b.vy * dt;
       if (
         !spent &&

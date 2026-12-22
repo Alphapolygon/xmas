@@ -1,3 +1,4 @@
+import { bridgeAngle } from './ground.js';
 import { items, hints } from './loot.js';
 import { upgrades } from './combat.js';
 
@@ -13,6 +14,140 @@ function glow(c, x, y, r, color) {
   c.fillStyle = grd;
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
+// The chassis follows the road. Only the peppermint cannon tracks the pilot.
+function toyTank(c, o, reduced, contrast, rect) {
+  c.save();
+  c.rotate(bridgeAngle);
+  c.scale(o.dir, 1);
+  if (o.hp <= 0) {
+    rect(-21, -10, 42, 21, '#100d1cb0');
+    for (let i = 0; i < 6; i++) rect(i * 6 - 18, (i % 3) * 5 - 7, 4, 3, i % 2 ? '#a35137' : '#534050');
+    c.restore();
+    return;
+  }
+  const body = o.lead ? '#c62249' : '#09855c';
+  const trim = o.lead ? '#ff7b78' : '#54e1a3';
+  const step = reduced ? 0 : Math.floor(Math.abs(500 - o.travel * o.dir)) % 6;
+  rect(-21, -11, 47, 29, '#040c2080');
+  for (const y of [-15, 8]) {
+    rect(-22, y, 44, 8, '#080c1d');
+    rect(-20, y + 1, 40, 5, '#485675');
+    for (let i = 0; i < 6; i++) {
+      rect(-20 + i * 6 + step, y + 1, 3, 6, '#16233c');
+      rect(-20 + i * 6 + step, y + 1, 3, 2, '#a4c9d4');
+    }
+  }
+  rect(-24, -10, 48, 21, contrast ? 'white' : '#0a1429');
+  rect(-22, -9, 44, 18, body);
+  rect(-21, -9, 42, 3, trim);
+  rect(-21, 6, 42, 2, '#63233b');
+  for (const y of [-7, 4]) rect(20, y, 4, 4, '#fff7a4');
+  // A ribboned parcel strapped over the engine.
+  rect(-22, -7, 11, 15, '#142234');
+  rect(-21, -6, 9, 13, o.lead ? '#0cbd86' : '#fb3051');
+  rect(-21, -1, 9, 3, '#ffde69');
+  rect(-18, -6, 3, 13, '#fff297');
+  rect(-20, -9, 3, 3, '#ffda4c');
+  rect(-16, -9, 3, 3, '#ffda4c');
+  if (!reduced) {
+    rect(-26 - step, -5, 4, 4, '#e1faff82');
+    rect(-33 - step, 2, 6, 5, '#c4e6f15a');
+  }
+  c.restore();
+}
+
+// A brass turntable, evergreen armor and striped barrel distinguish these
+// mounts from airborne enemies. Leave the burned socket after a kill.
+export function batteries(c, g, w, h, reduced, contrast) {
+  c.save();
+  c.scale(w / 432, h / 768);
+  for (const o of g.defenses) {
+    const x = (o.x + o.w / 2) * 432,
+      y = (o.y + o.h / 2) * 768;
+    if (x < -38 || x > 470 || y < -32 || y > 800) continue;
+    c.save();
+    c.translate(x, y);
+    const rect = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.fillRect(x, y, w, h);
+    };
+    const circle = (r, color, dy = 0) => {
+      c.fillStyle = color;
+      ring(c, 0, dy, r);
+      c.fill();
+    };
+    const hot = o.warn > 0;
+    const dx = (hot ? o.target : g.p.x) * 432 - x,
+      dy = (hot ? o.targetY : g.p.y) * 768 - y;
+    if (hot) {
+      c.strokeStyle = '#ffb457';
+      c.lineWidth = 1.6;
+      c.setLineDash([6, 5]);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(dx, dy);
+      c.stroke();
+      c.setLineDash([]);
+      ring(c, dx, dy, 7);
+      c.stroke();
+      if (!reduced) glow(c, 0, 0, 39, '#ff912db0');
+    }
+    if (o.tank) {
+      toyTank(c, o, reduced, contrast, rect);
+      if (!o.hp) {
+        c.restore();
+        continue;
+      }
+      circle(12, '#0e122a');
+      circle(11, '#ffda66');
+    } else {
+      circle(19, '#03152c', 3);
+      circle(18, o.hp > 0 ? (contrast ? 'white' : '#ffce67') : '#66555c');
+      circle(16, '#123544');
+      if (o.hp <= 0) {
+        circle(14, '#110f20');
+        for (let i = 0; i < 8; i++) {
+          c.rotate(Math.PI / 4);
+          rect(-2, -14, 4, 6, i % 2 ? '#404259' : '#6d5853');
+          rect(-1, -6, 2, 2, i % 3 ? '#87423a' : '#ffa043');
+        }
+        c.restore();
+        continue;
+      }
+      circle(14, '#177459');
+      for (let i = 0; i < 8; i++) {
+        c.rotate(Math.PI / 4);
+        rect(-2, -16, 4, 3, i % 2 ? '#f05059' : '#ffe6b4');
+      }
+    }
+    c.save();
+    c.rotate(Math.atan2(dy, dx));
+    if (o.tank) c.scale(1.13, 0.8);
+    rect(5, -5, 25, 10, '#240f2a');
+    rect(7, -3, 22, 6, '#fff8df');
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 3; j++) rect(8 + j * 6 + Math.floor(i / 2), i - 3, 3, 1, '#e02848');
+    rect(27, -5, 4, 10, hot ? '#ffbb3c' : '#8c4052');
+    rect(28, -4, 2, 4, '#fff9cf');
+    c.restore();
+    circle(11, '#4e1931');
+    circle(9, o.chill ? '#75faff' : hot ? '#ff861a' : o.tank && !o.lead ? '#03804a' : '#d71242', -1);
+    circle(
+      6,
+      (!reduced && o.hitFlash > 0.45) || hot ? '#fffbd9' : o.tank && !o.lead ? '#34dd92' : '#ff4353',
+      -3
+    );
+    rect(-5, -7, 4, 3, '#fff4d8');
+    for (let i = 0; i < o.maxHp; i++) {
+      const sx = (i - o.maxHp / 2) * 8;
+      rect(sx, 19, 8, 5, '#030e20');
+      rect(sx + 1, 20, 6 * Math.min(1, Math.max(0, o.hp - i)), 3, '#ffcd6c');
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export const roles = {
   guard: '#60ffed',
   bomb: '#ff8a40',

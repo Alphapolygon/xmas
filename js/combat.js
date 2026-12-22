@@ -2,7 +2,7 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
 export const weapons = ['Pulse', 'Rail', 'Scatter', 'Arc', 'Frost'];
 export const weaponInfo = [
   'Straight shots. Perfect beats add a second hit.',
-  'Pierces cover and enemies every other beat.',
+  'Pierces enemies every other beat.',
   'Three lighter bolts spread across the fleet.',
   'Chains to two nearby targets on impact.',
   'Slows enemy movement and attack timers.',
@@ -63,26 +63,4 @@ export function entry(x, y, dx, dy, o) {
     d = (o.y + o.h - y) / (dy || 1e-12);
   let t = Math.max(0, Math.min(a, b), Math.min(c, d));
   return t <= Math.min(1, Math.max(a, b), Math.max(c, d)) ? t : Infinity;
-}
-
-// Sweep through the destructible mask instead of testing just the endpoint.
-export function erode(o, b, dx, dy) {
-  const t = entry(b.x, b.y, dx, dy, o);
-  if (t > 1) return false;
-  const steps = Math.max(1, Math.ceil(Math.hypot((dx / o.w) * 48, (dy / o.h) * 24) * 2));
-  for (let j = 0; j <= steps; j++) {
-    const f = t + ((1 - t) * j) / steps;
-    const u = Math.floor(((b.x + dx * f - o.x) * 48) / o.w);
-    const v = Math.floor(((b.y + dy * f - o.y) * 24) / o.h);
-    if (u < 0 || u >= 48 || v < 0 || v >= 24 || !o.cells[u + 48 * v]) continue;
-    const r = b.rail ? 6 : 4;
-    for (let a = Math.max(0, u - r); a <= Math.min(47, u + r); a++) {
-      for (let k = Math.max(0, v - r); k <= Math.min(23, v + r); k++) {
-        if ((a - u) ** 2 + (k - v) ** 2 <= r * r) o.cells[a + k * 48] = 0;
-      }
-    }
-    o.dirty = true;
-    return true;
-  }
-  return false;
 }

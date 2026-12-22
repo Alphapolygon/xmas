@@ -142,7 +142,18 @@ export function panelContent(page, g, profile) {
         entry('E', 'Nova clears hostile shots. Tap the upper arena to aim. Time it for extra damage.') +
         entry('Esc', 'Pause or resume. Change weapons with 1–5 or the weapon button.') +
         weapons.map((w, i) => entry(i + 1 + ' · ' + w, weaponInfo[i])).join('') +
-        entry('Santa', 'Break both green nodes, then hit the boss. Dodge the spread.') +
+        entry(
+          'Turrets',
+          'Shoot the striped cannons on roofs and bridges for 200 points. Dodge the amber targeting line. Fly over them safely or use Nova.'
+        ) +
+        entry(
+          'Toy tanks',
+          'Red and green tanks drive across the bridges. Destroy them for 300 points. Dodge their amber aim lines.'
+        ) +
+        entry(
+          'Bosses',
+          'Destroy both escorts in green shields to expose the boss. Dashed lines preview its attack. Endless and Survival continue the rotation across runs.'
+        ) +
         back
       );
     case 'profile': {
@@ -196,7 +207,7 @@ export function hud(g, audio, award) {
       'phase',
       boss.burst || g.bossCharge
         ? 'Surge · dodge'
-        : ['Santa Prime', 'Shielded', 'Exposed', 'Overdrive'][g.phase]
+        : [g.boss.name,'Shielded','Exposed','Overdrive'][g.phase]
     );
     $('health').max = boss.maxHp;
     $('health').value = boss.hp;
@@ -208,7 +219,7 @@ export function hud(g, audio, award) {
       ? g.trains.length
         ? 'SERPENT CONVOY  ·  STEER TO CHOOSE'
         : 'W' + g.wave + '  ·  STEER TO CHOOSE'
-      : award || (g.noticeTime > 0 ? g.notice : '')
+      : award || (g.noticeTime > 0 ? g.notice : boss?g.boss.name+' · '+g.boss.hint:'')
   );
   label(
     'buffs',
@@ -232,13 +243,14 @@ export function hud(g, audio, award) {
   label('multiplier', '×' + g.multiplier + ' · ' + g.combo);
   label('timing', r.fallback ? 'AUTO FIRE' : g.perfectTime > 0 ? 'PERFECT' : 'TAP ON BEAT');
   $('ticks').style.setProperty('--phase', r.phase * 100 + '%');
+  const targets = g.targets;
   for (let i = 0; i < 4; i++) {
     const tick = $('ticks').children[i];
     const next = i === r.count % 4;
     const active = r.count && i === (r.count - 1) % 4;
     const attack =
       !r.fallback &&
-      g.invaders.some(
+      targets.some(
         (o) =>
           o.warn > 0 &&
           o.cue?.grid === r.beats &&

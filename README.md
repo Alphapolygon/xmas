@@ -30,6 +30,14 @@ Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms o
 - **Arc** chains to two nearby targets.
 - **Frost** slows the formation and delays the target's next shot.
 
+## Ground defenses
+
+Look for red turrets with striped barrels on the workshop roofs and bridges. An amber line locks onto your position before the shot. Move off the line or destroy the gun before it fires. The small bars beneath each turret show its remaining armor.
+
+A pair of toy tanks crosses the upper lane of each bridge. Each new pair drives in the opposite direction. Their cannons aim independently of their tracks. Lead your shots or aim Nova at the road ahead of them.
+
+Your regular weapons and Nova can destroy ground enemies. Turrets award 200 points and tanks award 300 before multipliers. Both charge FEVER and drop a gold crystal. You can fly over them safely. Only airborne enemies count toward clearing a wave.
+
 ## Continuous flight
 
 Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, saucers and existing power-ups carry over. Two destructible shields drift along the flanks, regenerating when they return from above. Three refit lanes show a countdown. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
@@ -40,7 +48,7 @@ Bass kicks send a turquoise shockwave from the ship that slows nearby hostile sh
 
 Red marks on the beat meter predict enemy volleys. Every fourth consecutive perfect tap deflects nearby enemy shots. Adjust **Beat delay** in Settings if the sound and the meter feel out of sync. Increase the delay when audio reaches your ears after the light. During silence or missing beat data enemies fall back to timed attacks.
 
-Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Break both green nodes to expose Santa Prime every fifth wave.
+Look for reindeer scouts, gift carriers and flying Christmas trees. Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Every fifth wave brings a sleigh. Destroy both reindeer in green shields to expose the driver. Santa Prime launches wrapped gifts on wave 5. The Frost King fires snowballs on wave 10 and enters Overdrive at half health. Both repeat every ten waves.
 
 ## Game modes and records
 
@@ -72,7 +80,7 @@ console.log(accents(buffer.getChannelData(0), buffer.sampleRate, makeGrid(buffer
 
 Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and measures attacks around 76 Hz, 205 Hz and 3.4 kHz. The game caches timestamps and percussion cues for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
 
-The flight view combines pixel-art aircraft with independently scrolling water, cliff faces, factories, towers, mist and airborne debris. Steering shifts nearby objects farther than the distant ground. Reduced motion holds the scenery still. High contrast darkens the terrain.
+The flight view combines pixel-art aircraft with independently scrolling water, cliff faces, decorated workshops, snow-covered firs, mist and falling snow. Steering shifts nearby objects farther than the distant ground. Reduced motion freezes decorative scenery and removes snowfall. Bridges and buildings carrying active targets still move through the playfield. High contrast darkens the terrain.
 
 Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lighting every frame. WebGPU adds optional half-resolution bloom over the Canvas2D scene. Choose Fast and Canvas2D to minimize rendering work. Settings also include reduced motion, high contrast and mirrored controls.
 
@@ -80,7 +88,7 @@ Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lightin
 
 Run `node --test` or `npm test` with Node.js 22. Tests cover clock recovery, full-song playback timing, weapon behavior, boss phases, refits, achievements and seeded Autopilot runs.
 
-- `js/game.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
+- `js/game.js`, `js/ground.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
 - `js/rhythm.js`, `js/audio.js` and `js/beat-worker.js` handle timing and playback.
 - `js/renderer.js`, `js/terrain.js`, `js/aircraft.js`, `js/space.js` and `js/bloom.js` draw the arena.
 - `js/routes.js` generates daily and music-based encounters.

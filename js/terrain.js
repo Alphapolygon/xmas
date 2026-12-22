@@ -1,3 +1,4 @@
+import { span, roofs, bridgeAngle, hasPort } from './ground.js';
 import { seeded } from './routes.js';
 import { clamp } from './combat.js';
 
@@ -13,8 +14,7 @@ const themes = [
   [0x09152d, 0x2560a7, 0xa7faff, 0x142344, 0x627bb7, 0xfffaff],
   [0x230f2e, 0xc03f2c, 0xffdc5d, 0x160e25, 0x613451, 0xf59356],
 ];
-const hasPort = (stage) => [2, 6, 7, 9, 10].includes(stage);
-const route = [0, 2, 1, 3, 4, 3, 1, 2, 0, 4];
+const route = [0, 2, 1, 3, 4, 3, 1, 2, 0, 3];
 function surface(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -109,16 +109,101 @@ function tint(map, palette, coast) {
     out = new Uint32Array(pixels.data.buffer);
   for (let i = 0; i < map.length; i++) out[i] = table[map[i]];
   c.putImageData(pixels, 0, 0);
+  if (coast) c.drawImage(coast, 0, 0);
   return layer;
 }
 
+const lights = ['#ff5266', '#ffdb62', '#50f7b7', '#8adfff'];
+function garland(c, x, y, width, step) {
+  for (let j = 0; j < width; j++) {
+    const sag = Math.round(3 * Math.abs(Math.sin((j * Math.PI) / (step * 4))));
+    c.fillStyle = '#063232';
+    c.fillRect(x + j, y + sag, 1, 4);
+    c.fillStyle = '#2e8867';
+    c.fillRect(x + j, y + sag, 1, 1);
+    if (j % step === 0) {
+      c.fillStyle = lights[(j / step) % 4];
+      c.fillRect(x + j - 1, y + sag + 2, 3, 3);
+      c.fillStyle = '#fff7ce';
+      c.fillRect(x + j, y + sag + 2, 1, 1);
+    }
+  }
+}
+
+function fir(size) {
+  const tile = surface(Math.round(32 * size), Math.round(32 * size));
+  const c = tile.getContext('2d');
+  c.save();
+  c.translate(Math.round(tile.width / 2), tile.height - 4);
+  c.scale(size, size);
+  c.fillStyle = '#03152c85';
+  c.beginPath();
+  c.ellipse(4, 2, 10, 4, 0.3, 0, 7);
+  c.fill();
+  c.fillStyle = '#553845';
+  c.fillRect(-2, -4, 4, 6);
+  for (let layer = 0; layer < 3; layer++) {
+    const w = 10 - layer * 2,
+      base = -layer * 6;
+    for (let j = 0; j < w + 2; j++) {
+      const half = Math.floor(((j + 1) * w) / (w + 2));
+      const top = base - w - 3 + j;
+      c.fillStyle = j < w * 0.48 ? '#bddce9' : '#075454';
+      c.fillRect(-half, top, half * 2 + 1, 1);
+      c.fillStyle = j < w * 0.48 ? '#81aec9' : '#063343';
+      c.fillRect(1, top, half, 1);
+      if (j === w) {
+        c.fillStyle = '#051e34';
+        c.fillRect(-half, top, half * 2, 2);
+      }
+    }
+    // Snow gathers at each bough's outer tips.
+    c.fillStyle = '#b9def0';
+    c.fillRect(-w + 1, base - 4, 4, 2);
+    c.fillRect(-w + 2, base - 5, 3, 1);
+    c.fillStyle = '#74a3bd';
+    c.fillRect(w - 3, base - 4, 3, 2);
+    if (size > 0.86)
+      for (let k = -1; k <= 1; k++) {
+        c.fillStyle = lights[(layer + k + 1) % 4];
+        c.fillRect(k * (w - 4), base - 4 - Math.abs(k), 2, 2);
+      }
+  }
+  if (size > 0.86) {
+    c.fillStyle = '#ffe296';
+    c.fillRect(-2, -23, 5, 1);
+    c.fillRect(0, -25, 1, 5);
+  }
+  c.restore();
+  return tile;
+}
+
+function forest(c, map) {
+  const lit = fir(1),
+    plain = fir(0.66);
+  const rng = seeded('north pole');
+  const trees = [];
+  for (let i = 0; i < 640; i++) {
+    const x = Math.floor(12 + rng() * (W - 24)),
+      y = Math.floor(30 + rng() * (H - 38));
+    if (map[y * W + x] < 150 || map[y * W + x - 5] < 129 || map[y * W + x + 5] < 129) continue;
+    if (trees.some((tree) => Math.abs(tree.x - x) < 9 && Math.abs(tree.y - y) < 14)) continue;
+    trees.push({ x, y, size: rng() < 0.45 ? 1 : 0.66 });
+  }
+  for (const { x, y, size } of trees.sort((a, b) => a.y - b.y)) {
+    const sprite = size === 1 ? lit : plain;
+    c.drawImage(sprite, x - Math.round(sprite.width / 2), y - sprite.height + 4);
+  }
+}
+
 function causeway() {
-  const tile = surface(600, 152),
+  const tile = surface(600, 202),
     c = tile.getContext('2d');
   const rect = (x, y, w, h, color) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
   };
+  c.translate(0, 50);
   rect(0, 73, 600, 63, '#07102482');
   rect(0, 31, 600, 61, '#08132a');
   for (let i = 0; i < 600; i += 24) {
@@ -139,91 +224,39 @@ function causeway() {
     rect(x + 3, 4, 16, 80, '#192a42');
     for (let i = 0; i < 7; i++) rect(x + 5, i * 11 + 7, 12, 6, i % 2 ? '#45647b' : '#cb9257');
   }
-  return tile;
-}
-
-function platform() {
-  const tile = surface(224, 326),
-    g = tile.getContext('2d'),
-    rng = seeded('station');
-  const box = (x, y, w, h, color) => {
-    g.fillStyle = color;
-    g.fillRect(x, y, w, h);
-  };
-  function plate(x, y, w, h, cut, depth, top) {
-    function face(d, color) {
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(x + cut, y + d);
-      g.lineTo(x + w - cut, y + d);
-      g.lineTo(x + w, y + cut + d);
-      g.lineTo(x + w, y + h - cut + d);
-      g.lineTo(x + w - cut, y + h + d);
-      g.lineTo(x + cut, y + h + d);
-      g.lineTo(x, y + h - cut + d);
-      g.lineTo(x, y + cut + d);
-      g.fill();
-    }
-    face(depth + 4, '#050e20');
-    for (let d = depth; d > 0; d--) face(d, d % 8 < 3 ? '#1f3751' : '#0e203c');
-    face(0, '#83adc5');
-    face(2, top);
-    box(x + cut, y + h - 1, w - cut * 2, 3, '#121b33');
+  // Snow-covered parapets, candy-striped warning paint and festoon lights.
+  for (let x = 0; x < 600; x += 12) {
+    rect(x, 25, 12, 6, '#a8c8d8');
+    rect(x, 25, 12, 3, '#e3f6ff');
+    for (let i = 0; i < 5; i++) rect(x + i, 31 - i, 6, 1, '#bd334a');
+    rect(x + 3, 65, 2, 5 + (x % 5), '#b2d8e6');
   }
-  // Landing arm, paired conduits and an octagonal heat exchanger.
-  plate(-30, 109, 202, 59, 12, 16, '#293b5c');
-  for (let i = 0; i < 2; i++) {
-    const y = 117 + i * 21;
-    box(65, y, 98, 17, '#0b172b');
-    box(65, y + 2, 98, 10, '#46688b');
-    box(65, y + 3, 98, 3, '#9cc1c6');
-    for (let j = 77; j < 160; j += 21) box(j, y, 6, 15, '#2c405b');
+  garland(c, 0, 61, 600, 10);
+  for (const x of [133, 461]) {
+    rect(x - 9, 1, 29, 6, '#dcf8ff');
+    rect(x - 9, 7, 5, 4, '#a8c8d8');
+    rect(x - 4, 7, 3, 8, '#a8c8d8');
+    rect(x + 10, 7, 7, 5, '#a8c8d8');
   }
-  plate(-18, 10, 109, 260, 18, 23, '#354e6b');
-  for (let i = 0; i < 8; i++) {
-    const y = 24 + i * 29;
-    plate(10, y, 65, 21, 4, 3, i % 2 ? '#435977' : '#2a4160');
-    for (let k = 0; k < 5; k++) box(17 + k * 5, y + 5, 3, 11, '#17243c');
-    box(50, y + 6, 15, 4, i % 3 ? '#93aeb9' : '#ffb152');
+  // A separate snow-dusted road above the gun emplacements.
+  rect(0, -29, 600, 53, '#0b1c34');
+  rect(0, -25, 600, 46, '#344e68');
+  rect(0, -21, 600, 38, '#1b3148');
+  for (let x = 0; x < 600; x += 24) {
+    rect(x, -28, 23, 4, '#bdd8ef');
+    rect(x, 18, 23, 2, '#7697a9');
+    rect(x, -5, 13, 2, '#b3b193');
+    rect(x, 8, 24, 2, '#0f223a');
+    rect(x, -15, 24, 2, '#0f223a');
+    rect(x + 3, -25, 7, 3, '#cf3952');
   }
-  plate(93, 78, 111, 118, 30, 30, '#4e6a84');
-  for (let i = 0; i < 6; i++) box(125 + i * 8, 204, 5, 4, i % 3 ? '#ffc270' : '#78e6ea');
-  for (let i = 0; i < 18; i++) {
-    const x = 98 + rng() * 92,
-      y = 101 + rng() * 72;
-    box(x, y, 5, 3, '#122e49');
-  }
-  g.translate(148, 136);
-  function disc(r, color) {
-    g.fillStyle = color;
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  disc(51, '#192840');
-  disc(48, '#a5cbda');
-  disc(45, '#304964');
-  disc(38, '#0a1a34');
-  for (let i = 0; i < 24; i++) {
-    g.rotate(Math.PI / 12);
-    box(-3, -45, 6, 5, i % 3 ? '#567b93' : '#ffb059');
-    g.fillStyle = '#445c76';
-    g.beginPath();
-    g.moveTo(0, -36);
-    g.lineTo(7, -35);
-    g.lineTo(-4, -10);
-    g.fill();
-  }
-  disc(16, '#0a172a');
-  disc(12, '#7197ae');
-  disc(8, '#283b59');
-  disc(4, '#63edfa');
+  garland(c, 0, -29, 600, 12);
   return tile;
 }
 
 // The towers lean away from the flight corridor so both banks show
 // their illuminated inner walls. Their roofs pass faster than the cliffs.
-function harbor() {
+function harbor(dense) {
   const tile = surface(W, H),
     c = tile.getContext('2d'),
     rng = seeded('night port');
@@ -256,8 +289,19 @@ function harbor() {
     }
     for (let j = 4; j < h - 6; j += 3) box(x + w - 9, y + j, 5, 2, '#243349');
     box(x + w - 3, y + 1, 2, 2, '#ffb568');
+    box(x, y, w, 2, '#acccdf');
+    if (w > 24) garland(c, x + 1, y + h - 3, w - 2, 6);
+    if (w > 27) {
+      // A tiny snow-covered gabled workshop, chimney and warm windows.
+      box(x + 3, y + 5, w - 6, h - 10, '#763349');
+      box(x + 2, y + 4, w - 4, 6, '#bb5061');
+      box(x + 2, y + 3, w - 4, 3, '#daeff7');
+      box(x + 6, y + 1, 4, 4, '#85384c');
+      box(x + 5, y, 6, 2, '#b8e3fb');
+      for (let j = 5; j < w - 6; j += 6) box(x + j, y + 11, 3, 4, '#fbd08a');
+    }
   }
-  for (const side of [0, 1]) {
+  if(dense)for (const side of [0, 1]) {
     c.save();
     if (side) {
       c.translate(W, 0);
@@ -271,6 +315,28 @@ function harbor() {
       y += h + 16 + Math.floor(rng() * 25);
     }
     c.restore();
+  }
+  // Reinforced roofs share their mount centers with ground combat.
+  for (const roof of roofs) {
+    const x = (roof.x + 72) / 2,
+      y = roof.y / 2;
+    // Anchor the roof in a continuous strip of snowy shoreline.
+    c.save();
+    c.translate(x,y);
+    if(roof.x>216)c.scale(-1,1);
+    for(let i=-47;i<=52;i++){
+      const reach=Math.floor(Math.sqrt(1-(i/53)**2)*44)-16;
+      box(-110,i,111+reach,1,'#153752');
+      box(-110,i-4,109+reach,1,'#597596');
+      box(-110,i-7,107+reach,1,'#a4c2d5');
+    }
+    tower(-75,-27,31,42,12);
+    tower(-45,-22,30,30,15);
+    c.restore();
+    tower(x - 18, y - 18, 36, 36, 23);
+    box(x - 14, y - 14, 28, 28, '#0e293a');
+    box(x - 13, y - 13, 26, 26, '#347369');
+    box(x - 8, y - 8, 16, 16, '#071d36');
   }
   return tile;
 }
@@ -295,10 +361,12 @@ function cloud() {
 export function createTerrain() {
   const maps = relief(),
     cache = new Map(),
-    base = platform(),
+    evergreens = surface(W, H),
+    village = harbor(false),
     bridge = causeway(),
-    city = harbor(),
+    city = harbor(true),
     mist = cloud();
+  forest(evergreens.getContext('2d'), maps[1]);
   let last,
     previous,
     changed = 0;
@@ -306,13 +374,12 @@ export function createTerrain() {
     if (!cache.has(id))
       cache.set(
         id,
-        maps.map((map, i) => tint(map, themes[id], i))
+        maps.map((map, i) => tint(map, themes[id], i ? evergreens : null))
       );
     return cache.get(id);
   }
   return (ctx, g, w, h, reduced, contrast) => {
     const stage = g.stage,
-      id = route[stage - 1],
       t = reduced ? 0 : g.elapsed;
     if (last !== stage) {
       previous = t > 0 ? last : null;
@@ -342,27 +409,9 @@ export function createTerrain() {
       strip(water, 39, 0.32, mirrored);
       strip(cliffs, 80, 1, mirrored);
       ctx.restore();
-      if (hasPort(sector)) strip(city, 108, 1.3);
-      // Detached pumping stations at a higher altitude, each with a cast shadow.
-      else
-        for (let i = 0; i < 2; i++) {
-          const y = ((t * 119 + forward * 1.35 + 155 + i * 662) % 1430) - 332;
-          const x = (i ? 432 : 0) + pan * 1.38;
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.scale(i ? -1 : 1, 1);
-          const size = sector % 5 === 0 ? 1 : 0.76;
-          ctx.scale(size, size);
-          ctx.fillStyle = '#020c2390';
-          ctx.beginPath();
-          ctx.ellipse(70, 191, 136, 68, 0, 0, 7);
-          ctx.fill();
-          ctx.drawImage(base, -46, 0);
-          ctx.fillStyle = '#ffae44';
-          ctx.globalAlpha *= reduced ? 0.7 : 0.45 + g.flash * 0.55;
-          for (let k = 0; k < 3; k++) ctx.fillRect(77 + k * 19, 88, 10, 3);
-          ctx.restore();
-        }
+      const {top,pan:structurePan}=g.ground;
+      const buildings=hasPort(sector)?city:village;
+      for(let y=top;y<774;y+=span)ctx.drawImage(buildings,-72+structurePan,y,576,span);
     }
     if (previous != null && !reduced && t >= changed && t - changed < 0.8) {
       ground(previous);
@@ -370,25 +419,31 @@ export function createTerrain() {
     }
     ground(stage);
     ctx.globalAlpha = 1;
-    const crossing = ((t * 101 + forward * 1.18 + 54) % 1830) - 263;
-    if (crossing > -210 && crossing < 835) {
+    const { deck } = g.ground;
+    const crossing = deck.y;
+    if (crossing > -210 && crossing < 865) {
       ctx.save();
-      ctx.translate(216 + pan * 1.2, crossing);
-      ctx.rotate(-0.16);
-      ctx.drawImage(bridge, -300, 0);
-      ctx.fillStyle = g.fever ? '#fc8bc3' : '#89ffff';
+      ctx.translate(deck.x, crossing);
+      ctx.rotate(bridgeAngle);
+      ctx.drawImage(bridge, -300, -50);
+      ctx.fillStyle = g.fever ? '#fc8bc3' : '#ffcd73';
       ctx.globalAlpha = reduced ? 0.64 : 0.3 + g.flash * 0.65;
       for (let i = -273; i < 300; i += 42) ctx.fillRect(i, 57, 15, 3);
       ctx.restore();
     }
-    // Near-field ice crystals streak past the cockpit.
+    // Two depths of drifting snow. Larger flakes have a pixel cross silhouette.
     if (!reduced && !contrast) {
-      ctx.fillStyle = id === 4 ? '#ffb35085' : '#bdf6ff70';
-      for (let i = 0; i < 48; i++) {
-        const speed = 190 + (i % 5) * 44;
-        const x = ((i * 197 + pan * 2.35 + 700) % 640) - 104;
+      for (let i = 0; i < 98; i++) {
+        const speed = 87 + (i % 6) * 32;
+        const x = ((i * 197 + pan * 1.7 + 700 + 17 * Math.sin(t + i)) % 640) - 104;
         const y = ((i * 313 + t * speed) % 810) - 21;
-        ctx.fillRect(x, y, 1, 2 + (i % 5) * 1.5);
+        ctx.fillStyle = i % 3 ? '#e1faff82' : '#efffffbc';
+        const s = i % 2 ? 1 : 2;
+        ctx.fillRect(x, y, s, s);
+        if (i % 7 === 0) {
+          ctx.fillRect(x - 2, y, 5, 1);
+          ctx.fillRect(x, y - 2, 1, 5);
+        }
       }
     }
     ctx.imageSmoothingEnabled = true;

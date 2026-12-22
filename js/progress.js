@@ -1,3 +1,4 @@
+import { awardLoot } from './loot.js';
 import { bosses } from './bosses.js';
 import { ships } from './routes.js';
 export const medals = [
@@ -21,6 +22,30 @@ export const liveries = [
 export const jobs = [
   {
     name: 'Guardian',
+    id: 'guardian',
+    color: '#69edff',
+    attack: 'Aegis',
+    description: 'Launch a shield wall that blocks shots and hits enemies as it advances.',
+    branches: [
+      {
+        name: 'Bastion',
+        nodes: [
+          ['restore', 'Patch up', 'Restore 15 shield on cast'],
+          ['ward', 'Sanctuary', 'Gain 1.5s of immunity'],
+          ['absorb', 'Absorb', 'Recover 3 shield per blocked shot'],
+        ],
+      },
+      {
+        name: 'Vanguard',
+        nodes: [
+          ['ram', 'Shield bash', 'Double wall damage'],
+          ['reflect', 'Riposte', 'Return blocked shots as bolts'],
+          ['wide', 'Phalanx', 'Widen the wall by 60%'],
+        ],
+      },
+    ],
+    mastery: ['fortify', 'Citadel', 'A second wall follows the first'],
+
     bonus: (n) => '+' + 4 * n + ' max shield',
     apply(p, n) {
       p.max += 4 * n;
@@ -29,6 +54,30 @@ export const jobs = [
   },
   {
     name: 'Ranger',
+    id: 'ranger',
+    color: '#ffbd67',
+    attack: 'Lance',
+    description: 'Fire a piercing beam straight ahead through every target in its path.',
+    branches: [
+      {
+        name: 'Marksman',
+        nodes: [
+          ['focus', 'Focus', 'Add 2 beam damage'],
+          ['hunter', 'Big game', 'Deal 3 extra damage to bosses'],
+          ['repeat', 'Double tap', 'Repeat the beam after 0.4s'],
+        ],
+      },
+      {
+        name: 'Volley',
+        nodes: [
+          ['split', 'Trident', 'Fire two lighter side beams'],
+          ['flare', 'Flare', 'Erase bullets along the beams'],
+          ['full', 'Broadside', 'Side beams hit at full power'],
+        ],
+      },
+    ],
+    mastery: ['frost', 'Deep freeze', 'Chill surviving targets for 3 s'],
+
     bonus: (n) => '+' + 3 * n + '% base damage',
     apply(p, n) {
       p.damage += 0.03 * n;
@@ -36,6 +85,30 @@ export const jobs = [
   },
   {
     name: 'Bard',
+    id: 'bard',
+    color: '#ff94ed',
+    attack: 'Carol',
+    description: 'Strike two nearby enemies with each of three musical pulses.',
+    branches: [
+      {
+        name: 'Harmony',
+        nodes: [
+          ['mend', 'Refrain', 'Restore 5 shield per pulse'],
+          ['heal', 'Lullaby', 'Repair 3 hull per pulse'],
+          ['cleanse', 'Clear air', 'Erase nearby bullets each pulse'],
+        ],
+      },
+      {
+        name: 'Discord',
+        nodes: [
+          ['chorus', 'Chorus', 'Strike two more targets'],
+          ['accent', 'Accent', 'Double the final pulse damage'],
+          ['tempo', 'Crescendo', 'Gain 4 FEVER per pulse'],
+        ],
+      },
+    ],
+    mastery: ['encore', 'Encore', 'Play two additional pulses'],
+
     bonus: (n) => '+' + n + ' shield per perfect tap',
     apply(p, n) {
       p.resonance += n;
@@ -49,15 +122,33 @@ export function career(xp) {
   const base = thresholds[level - 1];
   return { level, total, points: total - base, needed: (thresholds[level] ?? base) - base };
 }
+export const skillLevels = [2, 5, 8];
+export const masteryLevel = 10;
+export function branchIndex(profile, index) {
+  return profile?.paths?.[index] === 1 ? 1 : 0;
+}
+function unlock(pilot) {
+  const skills = new Set();
+  if (pilot.active) {
+    pilot.job.branches[pilot.path].nodes.forEach(([key], i) => {
+      if (pilot.level >= skillLevels[i]) skills.add(key);
+    });
+    if (pilot.level >= masteryLevel) skills.add(pilot.job.mastery[0]);
+  }
+  pilot.skills = skills;
+}
 export function startPilot(game, profile) {
   const level = career(profile?.xp).level;
   const job = (Number.isInteger(profile?.job) && jobs[profile.job]) || jobs[0];
   const active = game.mode !== 'Daily' && game.mode !== 'Autopilot';
-  game.pilot = { level, job, active, earned: 0 };
+  game.pilot = { level, job, active, earned: 0, path: branchIndex(profile, jobs.indexOf(job)) };
+  unlock(game.pilot);
+  game.special = null;
+  game.p.special = 0;
   if (active) job.apply(game.p, level - 1);
 }
 
-const xpRewards = { perfect: 2, robot: 10, cannon: 15 };
+const xpRewards = { salvage: 20, perfect: 2, robot: 10, cannon: 15 };
 function gainXP(profile, event, game) {
   const xp = event === 'clear' ? (game.wave % 5 === 0 ? 60 : 30) : xpRewards[event];
   if (!xp) return;
@@ -69,15 +160,24 @@ function gainXP(profile, event, game) {
   pilot.earned += after.total - before.total;
   if (after.level > before.level) {
     if (pilot.active) pilot.job.apply(game.p, after.level - before.level);
+    const previous = pilot.skills;
     pilot.level = after.level;
+    unlock(pilot);
+    const learned = [...pilot.job.branches[pilot.path].nodes, pilot.job.mastery].find(
+      ([key]) => pilot.skills.has(key) && !previous.has(key)
+    );
+    if (learned) game.float(0.5, 0.665, learned[1] + ' unlocked', pilot.job.color);
     game.float(0.5, 0.71, 'PILOT LV ' + after.level, '#ffdb72');
     game.tone(660, 1320, 0.22, 0.55);
   }
 }
 
 export const newProfile = () => ({
+  inventory: {},
+  loadouts: {},
   xp: 0,
   job: 0,
+  paths: [0, 0, 0],
   best: 0,
   waves: 0,
   wins: 0,
@@ -94,6 +194,16 @@ export const newProfile = () => ({
 
 export function record(profile, event, game) {
   if (game.mode === 'Autopilot') return [];
+  if (event === 'bossLoot') {
+    const reward = awardLoot(profile, game.boss.id, game.pilot.job.id);
+    if (reward.salvage) {
+      const before = game.pilot.earned;
+      gainXP(profile, 'salvage', game);
+      reward.xp = game.pilot.earned - before;
+    }
+    game.rewards.push(reward);
+    game.rewardTime = 3;
+  }
   gainXP(profile, event, game);
   const earned = [];
   if (event === 'wave' && game.boss && (game.mode === 'Endless' || game.mode === 'Survival')) {

@@ -1,11 +1,13 @@
 import { ships, today } from './routes.js';
 import { Soundtrack } from './audio.js';
-import { weapons, clamp } from './combat.js';
+import { toggleItem, rankOf, arsenal, equipped } from './loot.js';
+import { clamp } from './combat.js';
 import { Game } from './game.js';
 import { newProfile, record, liveries, jobs, career } from './progress.js';
 import { PERFECT } from './rhythm.js';
+import { jobSprite } from './aircraft.js';
 import { createRenderer } from './renderer.js';
-import { $, label, hud, panelContent } from './ui.js';
+import { $, label, hud, panelContent, skillTree, hangarContent } from './ui.js';
 
 const settings = {
   music: 0.67,
@@ -16,6 +18,8 @@ const settings = {
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   contrast: false,
   left: false,
+  autoSpecial: true,
+  autoNova: true,
 };
 const profile = newProfile();
 try {
@@ -28,6 +32,20 @@ try {
 }
 if (!liveries[profile.paint] || liveries[profile.paint][2] > profile.waves) profile.paint = 0;
 if (!Number.isInteger(profile.job) || !jobs[profile.job]) profile.job = 0;
+// Rebuild saved slots from known, owned items (also upgrades older saves).
+profile.inventory = Object.fromEntries(
+  arsenal.filter((item) => rankOf(profile, item)).map((item) => [item.id, rankOf(profile, item)])
+);
+profile.loadouts = Object.fromEntries(
+  jobs.map(({ id }) => [
+    id,
+    {
+      weapon: equipped(profile, id, 'weapon')?.id,
+      gear: equipped(profile, id, 'gear')?.id,
+    },
+  ])
+);
+profile.paths = jobs.map((_, i) => (profile.paths?.[i] === 1 ? 1 : 0));
 if (!ships[profile.ship] || ships[profile.ship][1] > profile.waves) profile.ship = 0;
 function save() {
   try {
@@ -68,6 +86,8 @@ const game = new Game({
   },
 });
 function applySettings() {
+  game.autoSpecial = settings.autoSpecial;
+  game.autoNova = settings.autoNova;
   $('arena').classList.toggle('contrast', settings.contrast);
   $('arena').classList.toggle('left', settings.left);
   audio.media.volume = settings.music;
@@ -138,13 +158,15 @@ function panel(name) {
       ship.disabled = mode === 'Daily';
       ship.value = ship.disabled ? 0 : profile.ship;
       label('trait', ship.disabled ? 'Daily · Comet + Polar Circuit' : ships[profile.ship][2]);
+      const job = jobs[profile.job];
+      const power = job.name + (settings.autoSpecial ? ' · Auto ' : ' · Q ') + job.attack;
       label(
         'hint',
         {
-          Endless: 'Endless · Three lives · Escalating waves',
+          Endless: power + ' · Three lives',
           Daily: today() + ' UTC · Seeded challenge',
-          'Song Run': 'Endless · ' + audio.name,
-          Survival: 'Survival · One life',
+          'Song Run': power + ' · ' + audio.name,
+          Survival: power + ' · One life',
           Autopilot: 'Autopilot · Practice without rewards',
         }[mode]
       );
@@ -158,18 +180,62 @@ function panel(name) {
     start();
   });
   bind('home', () => panel('menu'));
-  for (const id of ['help', 'settings', 'profile', 'songs', 'scores']) bind(id, () => panel(id));
+  for (const id of ['help', 'settings', 'profile', 'songs', 'scores', 'hangar'])
+    bind(id, () => panel(id));
   bind('back', back);
+  bind('done', back);
   bind('pick', () => $('files').click());
   bind('next', () => audio.next());
   bind('resetSong', () => audio.select([]));
   label('title', audio.label);
   label('toast', awardTime > 0 ? award : '');
+  function preview() {
+    const job = jobs[profile.job];
+    const hull = jobSprite(job.id, liveries[profile.paint][1]);
+    const c = $('shipView').getContext('2d');
+    c.clearRect(0, 0, 88, 88);
+    c.imageSmoothingEnabled = false;
+    const width = job.id === 'guardian' ? 84 : job.id === 'bard' ? 76 : 66;
+    const height = job.id === 'ranger' ? 80 : 68;
+    c.drawImage(hull, 44 - width / 2, 44 - height / 2, width, height);
+  }
+  if (name === 'hangar') {
+    const field = $('loadoutJob');
+    const rack = $('rack');
+    let slot =
+      arsenal.find((item) => item.id === profile.latestLoot && rankOf(profile, item))?.slot ?? 'weapon';
+    field.selectedIndex = profile.job;
+    const refresh = () => {
+      rack.innerHTML = hangarContent(profile, slot);
+      preview();
+    };
+    field.onchange = () => {
+      profile.job = field.selectedIndex;
+      refresh();
+      save();
+    };
+    rack.onclick = (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const { slot: key, item } = button.dataset;
+      if (key) slot = key;
+      else if (toggleItem(profile, jobs[profile.job].id, item)) save();
+      refresh();
+      rack
+        .querySelector(key ? '[data-slot="' + key + '"]' : '[data-item="' + item + '"]')
+        .focus({ preventScroll: true });
+    };
+    refresh();
+  }
   if ($('job')) {
     const field = $('job');
     field.selectedIndex = profile.job;
     const describe = () => {
       const job = jobs[profile.job];
+      const tree = $('tree');
+      tree.style.setProperty('--job', job.color);
+      tree.innerHTML = skillTree(profile);
+      preview();
       const { level, points, needed } = career(profile.xp);
       const rank = level - 1;
       label('bonus', rank ? job.bonus(rank) : 'At level 2 · ' + job.bonus(1));
@@ -183,6 +249,17 @@ function panel(name) {
       );
     };
     describe();
+    $('tree').onclick = (e) => {
+      const node = e.target.closest('button[data-branch]');
+      if (!node) return;
+      const branch = Number(node.dataset.branch);
+      profile.paths[profile.job] = branch;
+      describe();
+      $('tree')
+        .querySelector('[data-branch="' + branch + '"]')
+        .focus({ preventScroll: true });
+      save();
+    };
     field.onchange = () => {
       profile.job = field.selectedIndex;
       describe();
@@ -193,6 +270,7 @@ function panel(name) {
     $('paint').value = profile.paint;
     $('paint').onchange = (e) => {
       profile.paint = Number(e.target.value);
+      preview();
       dirty = true;
       save();
     };
@@ -232,7 +310,10 @@ const timing = () => audio.rhythm.judge(songTime());
 const perfect = () => timing().distance <= PERFECT;
 bind('pause', () => panel('paused'));
 bind('music', () => panel('songs'));
-bind('cycle', () => (game.weapon = weapons[(weapons.indexOf(game.weapon) + 1) % weapons.length]));
+bind('cycle', () => {
+  const weapons = game.weapons;
+  game.weapon = weapons[(weapons.indexOf(game.weapon) + 1) % weapons.length];
+});
 function dash() {
   const { x, y } = game.p;
   game.dash(perfect());
@@ -246,6 +327,7 @@ function dash() {
   }
 }
 bind('dash', dash);
+bind('special', () => game.useSpecial(perfect()));
 bind('nova', () => game.nova(undefined, undefined, perfect()));
 $('beat').onpointerdown = (e) => {
   e.preventDefault();
@@ -268,8 +350,9 @@ window.onkeydown = (e) => {
   if (e.repeat) return;
   if (e.code === 'Space') game.tap(timing());
   if (e.key === 'Shift') dash();
+  if (e.code === 'KeyQ') game.useSpecial(perfect());
   if (e.code === 'KeyE') game.nova(undefined, undefined, perfect());
-  if (weapons[+e.key - 1]) game.weapon = weapons[+e.key - 1];
+  if (game.weapons[+e.key - 1]) game.weapon = game.weapons[+e.key - 1];
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {

@@ -14,15 +14,16 @@ For GitHub Pages, publish `index.html`, `styles.css`, `js/`, `audio/` and `.noje
 | -------------- | --------------------- | ---------------------------------- |
 | Steer          | WASD or arrows        | Drag anywhere in the arena         |
 | Build a streak | Tap Space on the beat | Tap the four-beat meter            |
-| Change weapon  | 1–5                   | Tap the weapon name                |
+| Change weapon  | 1–5 and 6 for loot    | Tap the weapon name                |
 | Dash           | Shift                 | Dash                               |
+| Job special    | Q                     | Aegis, Lance or Carol              |
 | Nova           | E                     | Nova or tap the upper arena to aim |
 | Pause          | Esc                   | Pause button                       |
 | Change music   | Esc, then Music       | Music note                         |
 
 Fly in any direction and use Shift or Dash to jump along your last heading. Dragging moves the ship relative to your finger. Release a tap in the upper arena to aim Nova. Avoid contact with enemy hulls. When fighters sweep behind you, a tail gun covers your rear on firing beats.
 
-Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms of the beat for bonus points and an extra Pulse shot. Every four consecutive perfect taps increases the score multiplier, up to 5×. Taking damage, skipping a beat or missing the timing breaks the streak. On-beat dashes recharge twice as fast and on-beat novas deal extra damage.
+Guns fire automatically. Standard guns add angled bolts every fourth beat. Tap within 95 ms of the beat for bonus points and an extra Pulse shot. Every four consecutive perfect taps increases the score multiplier, up to 5×. Taking damage, skipping a beat or missing the timing breaks the streak. On-beat dashes recharge twice as fast and on-beat novas deal extra damage.
 
 - **Pulse** fires straight and rewards timed taps.
 - **Rail** pierces enemies every other beat.
@@ -50,6 +51,35 @@ Open **Pilot log** to select a job for the next run. Guardian is the default. Al
 
 Manual runs earn 30 XP per normal wave, 60 XP per boss wave, 2 XP per perfect tap and extra XP for robots and tower cannons. Level-ups apply immediately and stack with refits. Score multipliers leave XP unchanged. Daily earns XP with job bonuses disabled. Autopilot neither earns XP nor uses job bonuses.
 
+### Special attacks and skill trees
+
+Job attacks fire automatically on a beat when a target is in range. Nova fires when at least five hostile shots are on screen, aiming for an escort or exposed boss first. Both are enabled by default and have separate switches in **Settings**. Press **Q** or tap your job attack to cast early. Use **E** or tap the upper arena to fire Nova yourself. A perfect cast shortens the base job cooldown from 12 to 9 seconds. Dash stays manual.
+
+In **Pilot log**, select a job and tap one of its two paths. Each job remembers its own choice. Path changes apply on your next launch and cost nothing. Skills unlock automatically at levels 2, 5 and 8. Level 10 adds the job's mastery to either path. If you level up mid-attack, the new skill takes effect on your next cast.
+
+| Job and attack                                          | First path · Lv 2 / 5 / 8                                               | Second path · Lv 2 / 5 / 8                                            | Mastery · Lv 10              |
+| ------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
+| Guardian • Aegis sends a shield wall forward            | Bastion restores shield, grants immunity and absorbs bullets for shield | Vanguard doubles wall damage, reflects shots and widens the wall      | Citadel sends a second wall  |
+| Ranger • Lance pierces targets straight ahead           | Marksman boosts damage, deals extra boss damage and repeats the beam    | Volley adds side beams, clears bullets and strengthens the side beams | Deep freeze chills survivors |
+| Bard • Carol strikes two nearby enemies on three pulses | Harmony restores shield, repairs hull and clears nearby shots           | Discord hits more targets, doubles the last pulse and charges FEVER   | Encore adds two pulses       |
+
+The Pilot log previews each job's hull in your chosen paint. Ship unlocks and flight traits stay independent of the job. Daily and Autopilot use the standard hull and disable job attacks and skills.
+
+### Boss loot and loadouts
+
+Each defeated boss awards one item straight to your collection. Open **Hangar** between runs, choose the job for your next launch, then tap **Weapon** or **Equipment**. Tap a collected item to equip it, replace it or remove it. Each job remembers its own pair. The equipped weapon fires from launch. Cycle back to it with the weapon button or **6**.
+
+| Boss        | Rare weapon                                  | Equipment                                 |
+| ----------- | -------------------------------------------- | ----------------------------------------- |
+| Santa Prime | Noel Star fires a fan of three or five bolts | Gift Reactor boosts gun damage            |
+| Frost King  | Rime Twins slow targets                      | Ice Crown widens Guardian’s Aegis         |
+| Nutcracker  | Brass Cannon pierces on every beat           | Royal Sight strengthens Ranger’s Lance    |
+| Ginger Snap | Snap Volley bounces off walls                | Icing Plating increases shield capacity   |
+| Sugar Plum  | Plum Chime chains lightning                  | Crystal Harp adds targets to Bard’s Carol |
+| Krampus     | Ember Fork adds piercing shots on even beats | Coal Engine shortens job cooldowns        |
+
+Drops favor missing items, then lower ranks. Ties favor gear the current job can use. Duplicates raise an item to rank III. Each weapon rank adds 15% of its original damage. After both items reach rank III, further kills grant up to 20 pilot XP until level 10. Daily awards drops with loadouts disabled. Autopilot skips both gear and rewards. The inventory and loadouts are saved in this browser.
+
 ## Ground defenses
 
 Look for red turrets with striped barrels on the workshop roofs and bridges. An amber line locks onto your position before the shot. Move off the line or destroy the gun before it fires. The small bars beneath each turret show its remaining armor.
@@ -62,7 +92,7 @@ Your regular weapons and Nova can destroy ground enemies. Turrets award 200 poin
 
 ## Continuous flight
 
-Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, bonus gifts and existing power-ups carry over. Three refit lanes show a countdown. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
+Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, bonus gifts and existing power-ups carry over. Each clear automatically applies a random upgrade for the rest of the run. The upgrade name appears briefly above the controls. At 35 hull or less you always get a full repair.
 
 Catch gold crystals for points. Colored drops grant Overdrive, Shield, Repair, Multishot, Lightning, Freeze, Star immunity or a Mystery reward. Kills, grazes and timed taps charge **FEVER**. When full, it automatically applies rapid fire and double points for 16 beats. Missing taps gradually drains unspent charge.
 
@@ -113,7 +143,7 @@ Every mode continues until you lose your last life or choose **End run** in the 
 
 Song Run divides the beat intervals across the entire recording into ten sections. Each section influences movement speed, attack accents and the formation pattern. The ten-section sequence repeats at higher difficulty. Bosses and convoys have their own shapes. Waves advance on kills. The selected track loops until the run ends.
 
-The local leaderboard shows the top ten manual results plus daily and song records. Song Run remembers the track name and best score in this browser. The audio itself stays on your device. The hangar unlocks Bastion after 4 cleared waves, Wisp after 10 and Gemini after 20. Hull colors unlock after 3, 10 and 25 waves. Settings, achievements and progress use local storage when available.
+The local leaderboard shows the top ten manual results plus daily and song records. Song Run remembers the track name and best score in this browser. The audio itself stays on your device. The ship selector unlocks Bastion after 4 cleared waves, Wisp after 10 and Gemini after 20. Hull colors unlock after 3, 10 and 25 waves. Settings, achievements and progress use local storage when available.
 
 ## Sound and graphics
 

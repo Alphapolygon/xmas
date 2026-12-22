@@ -1,7 +1,7 @@
 import { flightVolley } from './fleet.js';
 import { createTerrain } from './terrain.js';
 import { createAircraft } from './aircraft.js';
-import { batteries, badges, roles, effects } from './space.js';
+import { batteries, badges, roles, effects, specialEffects } from './space.js';
 import { bossVolley, swayOffset } from './bosses.js';
 import { createBloom } from './bloom.js';
 
@@ -455,6 +455,7 @@ export function createRenderer(canvas, overlay) {
 
     details(w, h);
     ctx.globalCompositeOperation = 'source-over';
+    specialEffects(ctx, state, w, h, reduced);
     aircraft.pilot(ctx, state, paint, dpr, reduced);
     // Crisp Glowing Ammunition Cores
     for (let i = 0; i < bullets.length; i++) {

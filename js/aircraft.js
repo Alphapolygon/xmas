@@ -124,8 +124,119 @@ const hulls = [
     '  c',
   ],
 ];
-function build(kind, ink, frame) {
-  const rows = hulls[kind];
+// Half-sprites mirror about the nose. The pilot's unlocked paint is
+// used for the cockpit and light strips on every job's airframe.
+const jobHulls = {
+  guardian: [
+    '   w',
+    '  wws',
+    ' wwscs',
+    'wwssccs',
+    'wsllccsw',
+    'ssllllssw    w',
+    'llbbbbllsw  wgw',
+    'bbccccbllswwsgw',
+    'ccwwwccbblwslsw',
+    'cwcccccblbsslls',
+    'ccaaaccblbslccsw',
+    'caaaacblsgslccsw',
+    'aaaabblsggslaasw',
+    'bbbbbllswwslllsw',
+    'ssgsswwwwwsscclw',
+    'wwggwwsllsslaalw',
+    'llgggllbbbslllsw',
+    'llssllbccbsswwsw',
+    'sswwslbccblssgsl',
+    'wwssslbaabllggsl',
+    'sslllblbbblssgsl',
+    'llbbblswwslssss',
+    'blwwslsssslllss',
+    'blssllbaabblsl',
+    'blbbblbcwcbll',
+    '  ccc  bbb',
+  ],
+  ranger: [
+    'w',
+    'g',
+    'w',
+    'g',
+    'ws',
+    'gs',
+    'gs   w',
+    'ws   g',
+    'wsl  w',
+    'csl  s',
+    'cwl  s',
+    'ccb  gl',
+    'wcb  gl',
+    'cab sgl',
+    'aab wgl',
+    'abbwsgl',
+    'bbswsgl',
+    'llsggsl',
+    'ggsssslw',
+    'ssllbbggw',
+    'wslbblsggw',
+    'wglccblsggw',
+    'sglccblssggw',
+    'lglbblllsaggw',
+    'bblwwslllsaggw',
+    'bbssssb   lsagw',
+    ' blgglb    lsagw',
+    ' blbblb     lsaaw',
+    '  ccc        lsaa',
+    '               la',
+  ],
+  bard: [
+    '            w',
+    '           gwg',
+    '          gwcwg',
+    '   w      gcacg',
+    '  wgw      glg',
+    '  geg    w  ge',
+    '  geg    e  eg',
+    '  wsw   we  eg',
+    ' wslsw  eg  eg',
+    'wscclsw ge wsg',
+    'wcccclw ge wsg',
+    'ccwwccl ge gsg',
+    'cwcccal we gsg',
+    'caaacal se gcg',
+    'acaaabl se gccg',
+    'abbbblw ge gscg',
+    'bbgggsw wg gwsg',
+    'ggswsswwgggwwsg',
+    'sswllsswwwssgg',
+    'wwlccblsssggg',
+    'llbccbllgggg',
+    'bbblblggse',
+    'egwwsggse',
+    'egscsgge',
+    ' blclbe',
+    '  ccc',
+    '   a',
+  ],
+};
+export function jobSprite(id, paint) {
+  const warm = id === 'ranger',
+    violet = id === 'bard';
+  return build(
+    0,
+    {
+      w: '#fffce5',
+      s: warm ? '#ffa36e' : violet ? '#f3a5ff' : '#8bdcff',
+      l: violet ? '#8541bb' : warm ? '#b42e41' : '#2958a3',
+      b: '#122344',
+      a: violet ? '#9637c0' : warm ? '#fa3e2e' : '#1680be',
+      g: '#ffd052',
+      e: '#ff74c8',
+      c: paint,
+    },
+    0,
+    jobHulls[id]
+  );
+}
+function build(kind, ink, frame, rows = hulls[kind]) {
   const t = (frame * Math.PI) / 4;
   const stride = Math.round(2 * Math.sin(t)),
     bob = Math.round(1.5 * Math.cos(t));
@@ -734,9 +845,9 @@ function bossSprite(driver, frame) {
 
 export function createAircraft() {
   const cache = new Map();
-  function sprite(kind, color, driver, species, frame = 0) {
+  function sprite(kind, color, driver, species, frame = 0, job) {
     const accent = color === 'white' || color === '#75faff' ? color : null;
-    const key = (driver || (species ? species + accent : kind + color)) + ':' + frame;
+    const key = (driver || (species ? species + accent : (job ?? kind) + color)) + ':' + frame;
     if (!cache.has(key)) {
       const palette = [
         { w: '#f7ffff', s: '#aacced', l: '#496699', b: '#132551', c: color, a: '#2288b8' },
@@ -746,11 +857,13 @@ export function createAircraft() {
         null,
         { w: '#f5ffe7', s: color, l: '#279989', b: '#17304f', c: '#a2ffc3', a: color },
       ][kind];
-      const img = driver
-        ? bossSprite(driver, frame)
-        : species
-          ? character(species, frame, accent)
-          : build(kind, palette, frame);
+      const img = job
+        ? jobSprite(job, color)
+        : driver
+          ? bossSprite(driver, frame)
+          : species
+            ? character(species, frame, accent)
+            : build(kind, palette, frame);
       const shade = document.createElement('canvas');
       shade.width = img.width;
       shade.height = img.height;
@@ -815,12 +928,14 @@ export function createAircraft() {
     c.translate(p.x * 432 * dpr, p.y * 768 * dpr);
     c.scale(dpr, dpr);
 
-    const span = [36, 42, 30, 38][g.ship];
+    const job = g.pilot.active ? g.pilot.job.id : null;
+    const span = [36, 42, 30, 38][g.ship] * (job === 'guardian' ? 1.2 : job === 'bard' ? 1.09 : 1);
+    const height = job === 'ranger' ? 42 : 36;
     const thrust = reduced ? 12 : 14 + g.flash * 6 + Math.sin(g.elapsed * 45) * 3;
     for (const side of [-1, 1]) {
       const x = side * span * 0.133;
       c.save();
-      c.translate(x, 14);
+      c.translate(x, height / 2 - 4);
       c.rotate(bank * 0.33);
       for (const [color, r, len] of [
         ['#1687ff77', 4, thrust * 1.6],
@@ -842,9 +957,9 @@ export function createAircraft() {
     }
     blit(
       c,
-      sprite(0, p.hitFlash && !reduced ? '#ff5362' : paint),
+      sprite(0, p.hitFlash && !reduced ? '#ff5362' : paint, null, null, 0, job),
       span,
-      36,
+      height,
       bank,
       p.immune && !reduced && Math.sin(g.elapsed * 30) > 0
     );

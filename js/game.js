@@ -2,9 +2,9 @@ import { bosses, swayOffset } from './bosses.js';
 import { startPilot } from './progress.js';
 import { moveGround } from './ground.js';
 import { isConvoy, linkFleet, sever } from './convoy.js';
-import { drop, drift, newLanes, takeRefit } from './loot.js';
+import { drop, drift, outfit, relicVolley } from './loot.js';
 import { remix, seeded, today, songRoute } from './routes.js';
-import { clamp, entry, volley, weapons } from './combat.js';
+import { clamp, entry, volley, autoUpgrade, autoAttack, castSpecial, stepSpecial } from './combat.js';
 import { formation, moveFleet, sectors, featured } from './fleet.js';
 import { PERFECT, KICK, BUILD } from './rhythm.js';
 
@@ -13,6 +13,8 @@ const center = (o) => o.x + o.w / 2;
 export class Game {
   constructor({ random = Math.random, tone = () => {}, progress = () => {} } = {}) {
     this.baseRandom = random;
+    this.autoSpecial = true;
+    this.autoNova = true;
     this.tone = tone;
     this.progress = progress;
     this.start('Endless');
@@ -49,7 +51,9 @@ export class Game {
     this.echo = null;
     this.saucer = { active: false, x: -0.1, y: 0.145, w: 0.085, h: 0.032, timer: 8 };
     this.echoShot = 0;
-    this.refit = null;
+    this.rewards = [];
+    this.rewardTime = this.upgradeTime = 0;
+    this.upgrade = '';
     this.loot = [];
     this.texts = [];
     this.fragments = [];
@@ -65,7 +69,6 @@ export class Game {
     this.lastTap = null;
     this.tapTime = -Infinity;
     this.score = this.elapsed = this.combo = this.flash = this.perfectTime = 0;
-    this.weapon = weapons[0];
     this.p = {
       x: 0.5,
       y: 0.86,
@@ -99,6 +102,7 @@ export class Game {
     if (this.ship === 2) this.p.boost = 2;
     if (this.ship === 3) this.p.drones = 1;
     startPilot(this, profile);
+    outfit(this, profile);
     this.ground = null;
     this.toys = [];
     this.usedBelts = [];
@@ -160,7 +164,6 @@ export class Game {
   }
 
   clear() {
-    if (this.refit) takeRefit(this, clamp(Math.round((this.p.x - 0.18) / 0.32), 0, 2));
     if (this.wave % 5 === 0) {
       this.encore = 1.35;
       this.shake = 0.32;
@@ -169,7 +172,9 @@ export class Game {
     }
     if (this.wave % 10 === 0) this.float(0.5, 0.56, 'WAVE ' + this.wave + ' CLEARED', '#64ffed');
     this.progress('clear', this);
-    this.refit = newLanes(this);
+    this.upgrade = autoUpgrade(this.p, this.random);
+    this.upgradeTime = 2;
+    this.level++;
     this.deploy(this.wave + 1);
   }
 
@@ -266,8 +271,8 @@ export class Game {
     o.hitFlash = 1;
     o.hp -= amount;
     if (o.hp > 0.00001) return;
+    o.hp = 0;
     if (o.ground) {
-      o.hp = 0;
       o.warn = 0;
       o.cue = null;
     } else if (o.toy) {
@@ -296,7 +301,10 @@ export class Game {
     this.charge(6);
     if (o.ground) this.loot.push({ x: center(o), y: o.y + o.h / 2, type: -1, vy: 0.32 });
     else drop(this, o);
-    if (o.kind === 4) this.finaleX = center(o);
+    if (o.kind === 4) {
+      this.finaleX = center(o);
+      if (this.boss) this.progress('bossLoot', this);
+    }
     if (o.role === 'bomb' || o.role === 'ace') this.shake = 0.3;
     for (let i = 0; i < 5; i++) {
       const a = i * 1.257 + this.elapsed;
@@ -330,6 +338,10 @@ export class Game {
     p.x = clamp(p.x + 0.16 * p.dir, 0.043, 0.957);
     p.y = clamp(p.y + 0.09 * p.vertical, 0.19, 0.86);
     this.tone(450, 1250, 0.12);
+  }
+
+  useSpecial(perfect = false) {
+    return castSpecial(this, perfect);
   }
 
   nova(x = this.p.x, y = Math.max(0.19, Math.min(0.4, this.p.y - 0.11)), perfect = false) {
@@ -409,7 +421,7 @@ export class Game {
       rad: 0.21,
       intensity: 0.8,
       hits: shot.rail ? new Set() : null,
-      bounces: friendly ? this.p.bounces : (shot.bounces ?? 0),
+      bounces: (friendly ? this.p.bounces : 0) + (shot.bounces ?? 0),
     });
   }
 
@@ -436,7 +448,10 @@ export class Game {
   fire(beat, repeat = false) {
     const p = this.p;
     this.flash = 1;
-    const shots = volley(this.weapon, beat, p.damage);
+    const shots =
+      this.weapon === this.relic
+        ? relicVolley(this.weapon, this.weaponRank, beat, p.damage)
+        : volley(this.weapon, beat, p.damage);
     if (shots.length && this.buffs.Multishot) {
       for (const vx of [-0.29, 0.29]) shots.push({ vx, vy: -0.92, damage: p.damage * 0.75 });
     }
@@ -511,7 +526,7 @@ export class Game {
       this.echo = null;
       if (!this.invaders.length) this.clear();
     }
-    const { p, invaders, bullets, saucer } = this;
+    const { p, invaders, saucer } = this;
     this.elapsed += dt;
     this.rise = Math.max(0, this.rise - dt);
     this.buildCooldown = Math.max(0, this.buildCooldown - dt);
@@ -542,6 +557,8 @@ export class Game {
     this.magnet = Math.max(0, this.magnet - dt);
     drift(this, dt);
     this.noticeTime -= dt;
+    this.rewardTime -= dt;
+    this.upgradeTime -= dt;
     this.perfectTime -= dt;
     if (this.elapsed - this.tapTime > 1.1) this.combo = 0;
     for (const k of ['dash', 'nova', 'immune', 'regen', 'hitFlash', 'muzzleFlash', 'parry']) {
@@ -557,17 +574,13 @@ export class Game {
         ? (input.vertical ?? 0)
         : ((clamp(input.dragY, 0.19, 0.86) - p.y) * 20 * 16) / 9;
     let dir = input.drag == null ? (input.dir ?? 0) : (clamp(input.drag, 0.043, 0.957) - p.x) * 20;
-    if (
-      this.mode === 'Autopilot' &&
-      invaders.length &&
-      !(this.refit && (input.drag != null || input.dir || vertical))
-    ) {
+    if (this.mode === 'Autopilot' && invaders.length) {
       vertical = clamp((0.795 - p.y) * 10, -1, 1);
       const rank = (o) => o.y - Math.abs(center(o) - p.x);
       const target =
         invaders.find((o) => o.kind === 5) || invaders.reduce((a, b) => (rank(a) > rank(b) ? a : b));
       dir = clamp((center(target) - p.x) * 18, -1, 1);
-      const danger = bullets.find(
+      const danger = this.bullets.find(
         (b) => !b.fromPlayer && Math.abs(b.x - p.x) < 0.06 && b.y > p.y - 0.17 && b.y < p.y
       );
       if (danger) dir = danger.x < p.x ? 1 : -1;
@@ -599,6 +612,9 @@ export class Game {
     if (beat) this.fire(beat);
     moveGround(this, dt);
     moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
+    stepSpecial(this, dt, beat);
+    if (beat && this.elapsed >= 1.2) autoAttack(this);
+    const bullets = this.bullets;
     if (this.screen !== 'play') return;
     if (!p.immune) {
       const aircraft = this.toys.length ? invaders.concat(this.toys) : invaders;

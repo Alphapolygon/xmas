@@ -15,7 +15,7 @@ function setup(wave = 1, mode = 'Endless', options = {}) {
   return g;
 }
 
-test('no refit menu, no paused timer and one automatic choice at the nearest lane', () => {
+test('refit applies on the wave change and combat keeps moving', () => {
   const g = setup();
   g.invaders.length = 0;
   g.step(1 / 120, { dir: 0 });
@@ -25,30 +25,32 @@ test('no refit menu, no paused timer and one automatic choice at the nearest lan
   const x = g.invaders[0].x;
   g.step(1 / 120, { dir: 0 });
   assert.notEqual(g.invaders[0].x, x);
-  const picks = [];
-  g.refit.options = g.refit.options.map(([name, desc], index) => [name, desc, () => picks.push(index)]);
-  for (let i = 0; i < 380; i++) g.step(1 / 120, { dir: 1 }, i % 48 === 0 ? 1 : 0);
-  assert.deepEqual(picks, [2]);
   assert.equal(g.level, 2);
-  assert.ok(g.elapsed > 3);
-  assert.equal(g.refit, null);
+  assert.ok(g.upgrade);
+  const upgrade = g.upgrade;
+  for (let i = 0; i < 380; i++) g.step(1 / 120, { dir: 1 });
+  assert.equal(g.level, 2);
+  assert.equal(g.upgrade, upgrade);
+  assert.ok(g.upgradeTime <= 0);
 });
 
-test('refits remain selectable during a dash and cannot block the next deployment', () => {
-  const g = setup();
-  g.clear();
-  g.p.x = 0.5;
-  g.p.dir = -1;
-  g.dash();
-  g.p.x = 0.18;
-  const option = g.refit.options[0];
-  g.refit.y = 0.83;
-  drift(g, 0.01);
-  assert.equal(g.texts.at(-1).text, option[0]);
-  assert.equal(g.refit, null);
-  g.clear();
-  g.clear();
-  assert.equal(g.level, 3);
+test('refits ignore lane position and apply even on back-to-back clears', () => {
+  const a = setup(),
+    b = setup();
+  a.p.x = 0.1;
+  b.p.x = 0.9;
+  for (let i = 0; i < 3; i++) {
+    a.clear();
+    b.clear();
+    assert.equal(a.upgrade, b.upgrade);
+  }
+  assert.equal(a.level, 4);
+  a.p.hull = 35;
+  a.p.shield = 0;
+  a.clear();
+  assert.equal(a.upgrade, 'Repair');
+  assert.equal(a.p.hull, 100);
+  assert.equal(a.p.shield, a.p.max);
 });
 
 test('temporary pickups expire and a mystery drop resolves to a real effect', () => {

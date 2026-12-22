@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../js/game.js';
-import { volley, choices, upgrades, weapons } from '../js/combat.js';
+import { volley, autoUpgrade, upgrades, weapons } from '../js/combat.js';
 import { arm, moveFleet } from '../js/fleet.js';
 import { newProfile, record } from '../js/progress.js';
 import { PERIOD } from '../js/rhythm.js';
@@ -112,15 +112,16 @@ test('shots cross the old shield positions unobstructed', () => {
   }
 });
 
-test('upgrades stack, cap, and yield three distinct refit choices', () => {
+test('auto upgrades stack, skip full hull repairs and respect caps', () => {
   const g = setup();
   for (const [, , apply] of upgrades) apply(g.p);
   assert.equal(g.p.drones, 1);
   assert.ok(g.p.damage > 1);
   for (let i = 0; i < 30; i++) {
-    const offered = choices(g.p, g.random);
-    assert.equal(new Set(offered).size, 3);
-    assert.ok(!offered.some((o) => o[0] === 'Echo'));
+    const upgrade = autoUpgrade(g.p, g.random);
+    assert.ok(!['Repair', 'Echo', 'Ricochet'].includes(upgrade));
+    assert.ok(g.p.crit <= 0.48);
+    assert.ok(g.p.drones <= 2);
   }
   g.nova();
   assert.ok(g.echo);

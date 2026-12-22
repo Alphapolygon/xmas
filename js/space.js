@@ -1,6 +1,5 @@
 import { bridgeAngle } from './ground.js';
-import { items, hints } from './loot.js';
-import { upgrades } from './combat.js';
+import { items } from './loot.js';
 
 const tau = Math.PI * 2;
 function ring(c, x, y, r) {
@@ -230,6 +229,90 @@ export function badges(c, g, w, h) {
   c.restore();
 }
 
+// Paint underneath ammunition cores so the cast never hides incoming fire.
+export function specialEffects(ctx, g, w, h, reduced) {
+  const s = g.special;
+  if (!s) return;
+  ctx.save();
+  ctx.scale(w / 432, h / 768);
+  ctx.lineCap = 'round';
+  const x = s.x * 432,
+    y = s.y * 768,
+    color = s.color;
+  function stroke(points, width, ink) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const [a, b] of points) ctx.lineTo(a, b);
+    ctx.stroke();
+  }
+  if (s.id === 'guardian') {
+    const r = s.width * 216;
+    for (const wall of s.walls) {
+      if (s.age < wall.delay) continue;
+      const v = wall.y * 768;
+      ctx.fillStyle = color + '28';
+      ctx.fillRect(x - r, v - 6, 2 * r, 20);
+      const edge = [
+        [x - r, v + 9],
+        [x - r + 12, v - 5],
+        [x + r - 12, v - 5],
+        [x + r, v + 9],
+      ];
+      stroke(edge, reduced ? 5 : 13, color + '54');
+      stroke(edge, 4, color);
+      stroke(edge, 1.5, '#ffffff');
+      for (let i = -1; i <= 1; i++) {
+        const u = x + i * r * 0.63;
+        stroke(
+          [
+            [u - 7, v + 8],
+            [u, v + 2],
+            [u + 7, v + 8],
+          ],
+          3,
+          '#ecffff'
+        );
+      }
+    }
+  } else if (s.id === 'ranger') {
+    ctx.globalAlpha = Math.max(0, 1 - s.age / 0.4);
+    for (const lane of s.lanes) {
+      const u = x + lane * 432;
+      const beam = [
+        [u, 0],
+        [u, y - 14],
+        [x, y - 8],
+      ];
+      stroke(beam, reduced ? 9 : 30, color + '41');
+      stroke(beam, 10, color);
+      stroke(beam, 4, '#ffffe2');
+      if (!reduced) glow(ctx, u, y - 14, 42, '#ffc752bf');
+    }
+  } else {
+    ctx.globalAlpha = Math.max(0, 1 - s.age / 0.36);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ring(ctx, x, y, reduced ? 32 : 22 + s.age * 240);
+    ctx.stroke();
+    for (const n of s.notes) {
+      const u = n.x * 432,
+        v = n.y * 768;
+      const points = [];
+      for (let j = 0; j <= 32; j++) {
+        const a = j / 32;
+        points.push([x + (u - x) * a + Math.sin(a * tau * 3) * 6, y + (v - y) * a]);
+      }
+      stroke(points, 6, color + '55');
+      stroke(points, 2, color);
+      ctx.fillStyle = '#ffddff';
+      ctx.font = 'bold 23px system-ui';
+      ctx.fillText('♫', u - 9, v - 8);
+    }
+  }
+  ctx.restore();
+}
+
 export function effects(ctx, g, w, h, reduced) {
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
@@ -305,39 +388,5 @@ export function effects(ctx, g, w, h, reduced) {
     ctx.fillText(t.text, t.x * 432, t.y * 768);
   }
   ctx.globalAlpha = 1;
-  if (g.refit) {
-    const { options, lanes, y } = g.refit;
-    const nearest = Math.max(0, Math.min(2, Math.round((g.p.x - 0.18) / 0.32)));
-    options.forEach((o, i) => {
-      const x = lanes[i] * 432,
-        top = (g.p.y > 0.74 ? 0.65 : 0.83) * 768;
-      const color = ['#63edff', '#ffdc7f', '#dca2ff'][i];
-      ctx.fillStyle = color + (nearest === i ? 'ee' : '85');
-      ctx.fillRect(x - 57, top + 24, 114 * Math.min(1, (y - 0.29) / 0.535), 4);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = nearest === i ? 2.5 : 1;
-      ctx.fillStyle = nearest === i ? color + 'db' : '#07152ad0';
-      ctx.beginPath();
-      ctx.roundRect(x - 62, top - 23, 124, 46, 12);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = nearest === i ? '#07142b' : color;
-      ctx.font = 'bold 13px system-ui';
-      ctx.fillText(o[0], x, top - 8);
-      ctx.font = '12px system-ui';
-      ctx.fillText(hints[upgrades.indexOf(o)], x, top + 9);
-      ctx.fillStyle = color;
-    });
-    // Preserve hostile shot visibility over the refit labels.
-    for (const b of g.bullets)
-      if (!b.fromPlayer) {
-        ctx.fillStyle = b.hex;
-        ring(ctx, b.x * 432, b.y * 768, 5);
-        ctx.fill();
-        ctx.fillStyle = 'white';
-        ring(ctx, b.x * 432, b.y * 768, 2);
-        ctx.fill();
-      }
-  }
   ctx.restore();
 }

@@ -1,6 +1,8 @@
+import { arsenal, equipped, rankOf, maxRank } from './loot.js';
+import { bosses } from './bosses.js';
 import { ships, today } from './routes.js';
 import { weapons, weaponInfo } from './combat.js';
-import { medals, liveries, jobs, career } from './progress.js';
+import { medals, liveries, jobs, career, skillLevels, masteryLevel, branchIndex } from './progress.js';
 
 export const $ = (id) => document.getElementById(id);
 export function label(id, value) {
@@ -31,6 +33,84 @@ function pilotMeter(profile) {
  </div>`;
 }
 
+export function skillTree(profile) {
+  const job = jobs[profile.job],
+    selected = branchIndex(profile, profile.job);
+  const { level } = career(profile.xp);
+  function skill([, name, detail], required, chosen) {
+    const open = level >= required;
+    return `<div class="node${open && chosen ? ' learned' : ''}">
+     <small>${open ? (chosen ? '✓ Active' : 'Available') : 'Lv ' + required}</small>
+     <b>${name}</b><span>${detail}</span></div>`;
+  }
+  return `<div class="signature">
+   <canvas id="shipView" width="88" height="88" role="img" aria-label="${job.name} ship"></canvas>
+   <div><b>${job.attack}</b><small> Q · Job attack</small><span>${job.description}</span></div>
+ </div>
+ <div class="path-fork"></div>
+ <div class="paths">${job.branches
+   .map(
+     ({ name, nodes }, i) => `<div class="path${selected === i ? ' chosen' : ''}">
+    <button type="button" aria-pressed="${selected === i}" data-branch="${i}">${selected === i ? '✓ ' : ''}${name}</button>
+    ${nodes.map((node, k) => skill(node, skillLevels[k], selected === i)).join('')}
+   </div>`
+   )
+   .join('')}</div>
+ <div class="path-fork merge"></div>
+ ${skill(job.mastery, masteryLevel, true)}`;
+}
+
+const jobName = (id) => jobs.find((j) => j.id === id)?.name;
+function rewardLabel(reward) {
+  if (reward.salvage) return reward.xp ? 'Salvage · ' + reward.xp + ' XP' : 'Set complete · Max rank';
+  return (
+    reward.name +
+    ' ' +
+    ['', 'I', 'II', 'III'][reward.rank] +
+    (reward.job ? ' · ' + jobName(reward.job) : '')
+  );
+}
+
+export function hangarContent(profile, slot) {
+  const job = jobs[profile.job].id;
+  function tab(key, title, empty) {
+    const item = equipped(profile, job, key);
+    return `<button data-slot="${key}" aria-pressed="${key === slot}"><small>${title}</small>${item?.name || empty}</button>`;
+  }
+  const priority = (item) =>
+    item.id === profile.latestLoot && rankOf(profile, item) ? 2 : Number(!!rankOf(profile, item));
+  const collected = arsenal
+    .filter((item) => item.slot === slot)
+    .sort((a, b) => priority(b) - priority(a));
+  const cards = collected
+    .map((item) => {
+      const rank = rankOf(profile, item);
+      const fitted = equipped(profile, job, slot) === item;
+      const locked = item.job && item.job !== job;
+      const source = bosses.find((b) => b.id === item.boss).name;
+      const detail =
+        slot === 'gear'
+          ? item.detail(rank || 1)
+          : item.detail + (rank > 1 ? ' +' + (rank - 1) * 15 + '% damage.' : '');
+      const state = !rank
+        ? source
+        : locked
+          ? jobName(item.job) + ' only'
+          : fitted
+            ? '✓ Equipped'
+            : 'Equip';
+      const tier = item.job ? 'Epic · ' + jobName(item.job) : 'Rare';
+      return `<button class="relic ${item.job ? 'epic' : ''}" data-item="${item.id}" aria-pressed="${fitted}" ${!rank || locked ? 'disabled' : ''}>
+      <span class="relic-head"><b>${rank && profile.latestLoot === item.id ? '✦ ' : ''}${item.name}</b><strong>${state}</strong></span>
+      <span>${detail}</span>
+      <small>${tier} · ${rank ? 'Rank ' + rank + '/' + maxRank + ' · ' + source : 'Undiscovered'}</small>
+    </button>`;
+    })
+    .join('');
+  return `<div class="row">${tab('weapon', 'Weapon', 'Pulse')}${tab('gear', 'Equipment', 'Empty')}</div>
+  <p>Tap an item to equip or remove it. Duplicates raise its rank.</p>${cards}`;
+}
+
 export function panelContent(page, g, profile) {
   switch (page) {
     case 'menu':
@@ -40,14 +120,14 @@ export function panelContent(page, g, profile) {
         logo +
         eyebrow(paused ? 'Flight paused · W' + g.wave : 'Polar Circuit   /   Best ' + profile.best) +
         `<h1>XENO <i>BEAT</i></h1>
-        <p>WASD, arrows or drag. Guns fire on the beat.<br>Line up with a capsule to upgrade in flight.</p>
+        <p>WASD, arrows or drag. Guns fire on the beat.<br>Your ship upgrades after every wave.</p>
         ${select('mode', 'New run', ['Endless', 'Daily', 'Song Run', 'Survival', 'Autopilot'])}
         <label>Ship<select id="ship">${ships.map(([name, waves], i) => '<option value="' + i + '" ' + (profile.waves < waves ? 'disabled' : '') + '>' + name + (profile.waves < waves ? ' · ' + waves + ' waves' : '') + '</option>').join('')}</select></label>
         <small id="trait"></small>
         <button class="primary" id="go">${paused ? 'Resume' : 'Launch  ›'}</button>
         <div class="row"><button id="songs">♫ Music</button><button id="settings">Settings</button></div>
         <div class="row"><button id="help">How to play</button><button id="profile">Pilot log · Lv ${career(profile.xp).level}</button></div>
-        <button id="scores" class="sub">Leaderboard</button><br>
+        <div class="row"><button id="hangar">Hangar · ${arsenal.filter((item) => rankOf(profile, item)).length}/${arsenal.length}</button><button id="scores">Leaderboard</button></div>
         ${
           paused
             ? '<button id="restart" class="sub">Restart run</button><button id="quit" class="sub">End run</button>'
@@ -55,6 +135,20 @@ export function panelContent(page, g, profile) {
         }`
       );
     }
+    case 'hangar':
+      return (
+        eyebrow('Boss loot · Saved per job') +
+        '<div class="pilot-head"><h2>Hangar</h2><button id="done">Done</button></div>' +
+        '<div class="loadout-head"><canvas id="shipView" width="88" height="88" role="img" aria-label="Job ship"></canvas>' +
+        select(
+          'loadoutJob',
+          'Next launch',
+          jobs.map((j) => j.name)
+        ) +
+        '</div>' +
+        '<div id="rack"></div><p>Defeat bosses every fifth wave to collect loot. Gear is inactive in Daily and Autopilot.</p>' +
+        back
+      );
     case 'scores':
       return (
         eyebrow('Personal records · this browser') +
@@ -99,6 +193,8 @@ export function panelContent(page, g, profile) {
         select('renderer', 'Bloom', ['Auto', 'Canvas2D', 'WebGPU']) +
         '<label>Reduce motion and flashes<input id="reduced" type="checkbox"></label>' +
         '<label>High contrast<input id="contrast" type="checkbox"></label>' +
+        '<label>Auto job attacks<input id="autoSpecial" type="checkbox"></label>' +
+        '<label>Auto Nova under fire<input id="autoNova" type="checkbox"></label>' +
         '<label>Left-handed controls<input id="left" type="checkbox"></label>' +
         back
       );
@@ -124,7 +220,11 @@ export function panelContent(page, g, profile) {
         ) +
         entry(
           'Refits',
-          'Steer into one of three lanes. The closest capsule applies if you miss. Each lasts for the run.'
+          'Clear a wave to get a random upgrade for the run. At 35 hull or less you get a full repair.'
+        ) +
+        entry(
+          'Hangar',
+          'Boss drops are saved automatically. Equip a weapon and gear for each job between runs. Duplicates upgrade to rank III. Daily awards loot but ignores your loadout.'
         ) +
         entry(
           'Pickups',
@@ -151,8 +251,18 @@ export function panelContent(page, g, profile) {
           'All modes continue until defeat or End run. Bosses arrive every fifth wave. Daily uses a UTC seed. Song Run cycles through ten sections of your track. Survival gives you one life.'
         ) +
         entry('Shift', 'Dash in your last direction. On-beat dashes recharge twice as fast.') +
-        entry('E', 'Nova clears hostile shots. Tap the upper arena to aim. Time it for extra damage.') +
-        entry('Esc', 'Pause or resume. Change weapons with 1–5 or the weapon button.') +
+        entry(
+          'Q',
+          'Aegis, Lance and Carol fire automatically on a beat with a target. Press Q or tap the attack to fire early. Toggle auto attacks in Settings.'
+        ) +
+        entry(
+          'E',
+          'Nova fires automatically against five or more hostile shots. Press E or tap the upper arena to fire early. Toggle Auto Nova in Settings.'
+        ) +
+        entry(
+          'Esc',
+          'Pause or resume. Use 1–5 for standard guns and 6 for your equipped weapon, or tap the weapon name.'
+        ) +
         weapons.map((w, i) => entry(i + 1 + ' · ' + w, weaponInfo[i])).join('') +
         entry(
           'Turrets',
@@ -191,7 +301,7 @@ export function panelContent(page, g, profile) {
       );
       return (
         eyebrow('Career · manual runs only') +
-        '<h2>Pilot log</h2>' +
+        '<div class="pilot-head"><h2>Pilot log</h2><button id="done">Done</button></div>' +
         pilotMeter(profile) +
         select(
           'job',
@@ -199,7 +309,9 @@ export function panelContent(page, g, profile) {
           jobs.map((j) => j.name)
         ) +
         '<b id="bonus"></b><small id="growth"></small>' +
-        '<p>Switch jobs freely between runs. Daily earns XP with bonuses off. Autopilot is practice.</p>' +
+        '<p>Choose a path for your next launch. Skills unlock as you level up. Switch paths freely.</p>' +
+        '<div id="tree"></div>' +
+        '<p>Daily and Autopilot use the standard ship design without job powers.</p>' +
         entry('Best', profile.best + ' points · Wave ' + profile.deepest) +
         entry('Cleared', profile.waves + ' waves · ' + profile.wins + ' ten-wave clears') +
         entry('Perfect', profile.perfects + ' taps · Best streak ' + profile.streak) +
@@ -224,6 +336,14 @@ export function panelContent(page, g, profile) {
         (g.mode === 'Autopilot'
           ? ''
           : '<b>+' + g.pilot.earned + ' XP this run</b>' + pilotMeter(profile)) +
+        (g.rewards.length
+          ? `<h3>Boss loot${g.rewards.length > 3 ? ' · Last 3 of ' + g.rewards.length : ''}</h3>` +
+            g.rewards
+              .slice(-3)
+              .map((r) => '<div>' + rewardLabel(r) + '</div>')
+              .join('') +
+            '<button id="hangar">Open hangar</button>'
+          : '') +
         '<p id="toast"></p>' +
         '<button class="primary" id="retry">Replay</button><button id="home">Menu</button>'
       );
@@ -255,22 +375,34 @@ export function hud(g, audio, award) {
   label('cycle', g.weapon);
   label(
     'notice',
-    g.refit
-      ? g.trains.length
-        ? 'SERPENT CONVOY  ·  STEER TO CHOOSE'
-        : 'W' + g.wave + '  ·  STEER TO CHOOSE'
+    g.rewardTime > 0
+      ? '✦ ' + rewardLabel(g.rewards.at(-1))
       : award || (g.noticeTime > 0 ? g.notice : boss ? g.boss.name + ' · ' + g.boss.hint : '')
   );
   label(
     'buffs',
-    Object.entries(g.buffs)
-      .map(([name, t]) => name + ' ' + Math.ceil(t))
-      .join('  ·  ')
+    [
+      ...(g.upgradeTime > 0 ? ['+ ' + g.upgrade] : []),
+      ...Object.entries(g.buffs).map(([name, t]) => name + ' ' + Math.ceil(t)),
+    ].join('  ·  ')
   );
   $('fever').classList.toggle('hot', !!g.fever);
   $('fever').style.setProperty('--energy', (g.fever ? g.fever / 16 : g.meter / 100) * 100 + '%');
   label('fever', g.fever ? 'FEVER ×2  /  ' + g.fever + ' BEATS' : 'FEVER  ' + Math.floor(g.meter) + '%');
   label('track', audio.label);
+  const special = $('special');
+  special.hidden = !g.pilot.active;
+  if (g.pilot.active) {
+    const job = g.pilot.job;
+    special.disabled = p.special > 0;
+    label('special', job.attack + (p.special ? ' ' + Math.ceil(p.special) : ''));
+    if (special.dataset.job !== job.id) {
+      special.dataset.job = job.id;
+      special.title = job.attack + ' (Q) · ' + job.description;
+      special.style.setProperty('--job', job.color);
+    }
+    special.style.setProperty('--charge', (1 - p.special / (p.specialDuration || 12)) * 100 + '%');
+  }
   for (const key of ['dash', 'nova']) {
     const button = $(key);
     button.disabled = p[key] > 0;

@@ -1,6 +1,6 @@
 # Xeno Beat • Polar Circuit
 
-A portrait rhythm shooter for desktop and touch screens. The arena always uses a 9:16 frame. Wide windows have space on the sides, and taller phones have space above and below. The simulation, controls and pointer targets use the same arena coordinates on both.
+A vertically scrolling 2D rhythm shooter for desktop and touch screens. The arena always uses a 9:16 frame. Wide windows have space on the sides, and taller phones have space above and below. The simulation, controls and pointer targets use the same arena coordinates on both.
 
 ## Play locally
 
@@ -12,13 +12,15 @@ For GitHub Pages, publish `index.html`, `styles.css`, `js/`, `audio/` and `.noje
 
 | Action         | Keyboard              | Touch or mouse                     |
 | -------------- | --------------------- | ---------------------------------- |
-| Steer          | A/D or arrows         | Drag in the lower third            |
+| Steer          | WASD or arrows        | Drag anywhere in the arena         |
 | Build a streak | Tap Space on the beat | Tap the four-beat meter            |
 | Change weapon  | 1–5                   | Tap the weapon name                |
 | Dash           | Shift                 | Dash                               |
 | Nova           | E                     | Nova or tap the upper arena to aim |
 | Pause          | Esc                   | Pause button                       |
 | Change music   | Esc, then Music       | Music note                         |
+
+Fly in any direction and use Shift or Dash to jump along your last heading. Dragging moves the ship relative to your finger. Release a tap in the upper arena to aim Nova. Avoid contact with enemy hulls. When fighters sweep behind you, a tail gun covers your rear on firing beats.
 
 Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms of the beat for bonus points and an extra Pulse shot. Every four consecutive perfect taps increases the score multiplier, up to 5×. Taking damage, skipping a beat or missing the timing breaks the streak. On-beat dashes recharge twice as fast and on-beat novas deal extra damage.
 
@@ -30,7 +32,7 @@ Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms o
 
 ## Continuous flight
 
-Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, saucers and existing power-ups carry over. Bunkers repair a quarter of their cells per wave while leaving the ship's firing lane open. Three capsules fall toward the ship. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
+Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, saucers and existing power-ups carry over. Two destructible shields drift along the flanks, regenerating when they return from above. Three refit lanes show a countdown. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
 
 Catch gold crystals for points. Colored drops grant Overdrive, Shield, Repair, Multishot, Lightning, Freeze, Star immunity or a Mystery reward. Kills, grazes and timed taps charge **FEVER**. When full, it automatically applies rapid fire and double points for 16 beats. Missing taps gradually drains unspent charge.
 
@@ -38,7 +40,7 @@ Bass kicks send a turquoise shockwave from the ship that slows nearby hostile sh
 
 Red marks on the beat meter predict enemy volleys. Every fourth consecutive perfect tap deflects nearby enemy shots. Adjust **Beat delay** in Settings if the sound and the meter feel out of sync. Increase the delay when audio reaches your ears after the light. During silence or missing beat data enemies fall back to timed attacks.
 
-Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Watch for red diving reindeer, vanishing purple elves, orange chain-reacting gifts, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Break both green nodes to expose Santa Prime every fifth wave.
+Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Break both green nodes to expose Santa Prime every fifth wave.
 
 ## Game modes and records
 
@@ -70,6 +72,8 @@ console.log(accents(buffer.getChannelData(0), buffer.sampleRate, makeGrid(buffer
 
 Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and measures attacks around 76 Hz, 205 Hz and 3.4 kHz. The game caches timestamps and percussion cues for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
 
+The flight view combines pixel-art aircraft with independently scrolling water, cliff faces, factories, towers, mist and airborne debris. Steering shifts nearby objects farther than the distant ground. Reduced motion holds the scenery still. High contrast darkens the terrain.
+
 Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lighting every frame. WebGPU adds optional half-resolution bloom over the Canvas2D scene. Choose Fast and Canvas2D to minimize rendering work. Settings also include reduced motion, high contrast and mirrored controls.
 
 ## Development
@@ -78,6 +82,6 @@ Run `node --test` or `npm test` with Node.js 22. Tests cover clock recovery, ful
 
 - `js/game.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
 - `js/rhythm.js`, `js/audio.js` and `js/beat-worker.js` handle timing and playback.
-- `js/renderer.js`, `js/space.js` and `js/bloom.js` draw the arena.
+- `js/renderer.js`, `js/terrain.js`, `js/aircraft.js`, `js/space.js` and `js/bloom.js` draw the arena.
 - `js/routes.js` generates daily and music-based encounters.
 - `js/main.js`, `js/ui.js` and `js/progress.js` handle controls, menus and saved data.

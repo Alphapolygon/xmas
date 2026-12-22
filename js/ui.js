@@ -32,7 +32,7 @@ export function panelContent(page, g, profile) {
         logo +
         eyebrow(paused ? 'Flight paused · W' + g.wave : 'Polar Circuit   /   Best ' + profile.best) +
         `<h1>XENO <i>BEAT</i></h1>
-        <p>Steer through the fleet. Guns fire on the beat.<br>Steer into a capsule to upgrade in flight.</p>
+        <p>WASD, arrows or drag. Guns fire on the beat.<br>Line up with a capsule to upgrade in flight.</p>
         ${select('mode', 'New run', ['Endless', 'Daily', 'Song Run', 'Survival', 'Autopilot'])}
         <label>Ship<select id="ship">${ships.map(([name, waves], i) => '<option value="' + i + '" ' + (profile.waves < waves ? 'disabled' : '') + '>' + name + (profile.waves < waves ? ' · ' + waves + ' waves' : '') + '</option>').join('')}</select></label>
         <small id="trait"></small>
@@ -98,7 +98,10 @@ export function panelContent(page, g, profile) {
       return (
         eyebrow('Flight manual') +
         '<h2>How to play</h2>' +
-        entry('Steer', 'A / D, arrows or drag in the lower third.') +
+        entry(
+          'Steer',
+          'WASD, arrows or drag anywhere to fly. Avoid collisions. Your tail gun fires automatically when enemies pass behind you.'
+        ) +
         entry(
           'Space',
           'Tap Space or the beat meter in time. Every four perfect taps adds a score multiplier. Hold for faster fire without music.'
@@ -129,7 +132,7 @@ export function panelContent(page, g, profile) {
         ) +
         entry(
           'Threats',
-          'Break cyan shield generators. Orange bombs chain. Watch for charging reindeer, vanishing elves, pickup thieves and gold aces.'
+          'Break cyan shield generators. Orange bombs chain. Watch for rammers, vanishing fighters, pickup thieves and gold aces.'
         ) +
         entry(
           'Modes',

@@ -39,7 +39,8 @@ function save() {
 const canvas = $('viewport');
 const draw = createRenderer(canvas, $('gpu'));
 const keys = new Set();
-const input = { drag: null, dir: 0 };
+const input = { drag: null, dragY: null, dir: 0, vertical: 0 };
+let pointer = null;
 let pendingSave,
   dirty = true,
   award = '',
@@ -108,7 +109,7 @@ function panel(name) {
   page = name;
   audio.pause();
   keys.clear();
-  input.drag = null;
+  endDrag();
   $('console').hidden = true;
   $('veil').hidden = false;
   $('veil').scrollTop = 0;
@@ -201,7 +202,19 @@ const perfect = () => timing().distance <= PERFECT;
 bind('pause', () => panel('paused'));
 bind('music', () => panel('songs'));
 bind('cycle', () => (game.weapon = weapons[(weapons.indexOf(game.weapon) + 1) % weapons.length]));
-bind('dash', () => game.dash(perfect()));
+function dash() {
+  const { x, y } = game.p;
+  game.dash(perfect());
+  if (pointer) {
+    pointer.startX += game.p.x - x;
+    pointer.startY += game.p.y - y;
+    if (input.drag != null) {
+      input.drag += game.p.x - x;
+      input.dragY += game.p.y - y;
+    }
+  }
+}
+bind('dash', dash);
 bind('nova', () => game.nova(undefined, undefined, perfect()));
 $('beat').onpointerdown = (e) => {
   e.preventDefault();
@@ -219,11 +232,11 @@ window.onkeydown = (e) => {
     return;
   }
   if (page !== 'play') return;
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'Space') game.tap(timing());
-  if (e.key === 'Shift') game.dash(perfect());
+  if (e.key === 'Shift') dash();
   if (e.code === 'KeyE') game.nova(undefined, undefined, perfect());
   if (weapons[+e.key - 1]) game.weapon = weapons[+e.key - 1];
 };
@@ -244,16 +257,33 @@ function position(e) {
     y: clamp((e.clientY - box.top) / box.height, 0, 1),
   };
 }
+// Relative dragging keeps the ship clear of the player's thumb. A short
+// upper-field tap aims Nova only after we know it wasn't a steering gesture.
+function endDrag(e) {
+  if (e && e.pointerId !== pointer?.id) return;
+  pointer = null;
+  input.drag = input.dragY = null;
+}
 canvas.onpointerdown = (e) => {
-  const { x, y } = position(e);
-  if (y < 0.66) return game.nova(x, y, perfect());
+  if (page !== 'play' || pointer) return;
+  pointer = { id: e.pointerId, ...position(e), startX: game.p.x, startY: game.p.y };
   canvas.setPointerCapture(e.pointerId);
-  input.drag = x;
 };
 canvas.onpointermove = (e) => {
-  if (canvas.hasPointerCapture(e.pointerId)) input.drag = position(e).x;
+  if (e.pointerId !== pointer?.id) return;
+  const { x, y } = position(e);
+  const dx = x - pointer.x,
+    dy = y - pointer.y;
+  if (input.drag === null && Math.hypot(dx, (dy * 16) / 9) < 0.016) return;
+  input.drag = clamp(pointer.startX + dx * 1.25, 0, 1);
+  input.dragY = clamp(pointer.startY + dy * 1.25, 0, 1);
 };
-canvas.onlostpointercapture = () => (input.drag = null);
+canvas.onpointerup = (e) => {
+  if (e.pointerId !== pointer?.id) return;
+  if (input.drag === null && pointer.y < 0.66) game.nova(pointer.x, pointer.y, perfect());
+  endDrag(e);
+};
+canvas.onpointercancel = canvas.onlostpointercapture = endDrag;
 
 const dt = 1 / 120;
 let previous = performance.now(),
@@ -269,6 +299,9 @@ function loop(now) {
     input.dir =
       Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+    input.vertical =
+      Number(keys.has('KeyS') || keys.has('ArrowDown')) -
+      Number(keys.has('KeyW') || keys.has('ArrowUp'));
     const time = songTime();
     while (acc >= dt && game.screen === 'play') {
       const r = audio.rhythm;

@@ -7,6 +7,15 @@ import { PERFECT, KICK, BUILD } from './rhythm.js';
 
 const center = (o) => o.x + o.w / 2;
 
+function restoreShield(o) {
+  for (let i = 0; i < o.cells.length; i++) {
+    const u = Math.abs((i % 48) - 23.5),
+      v = Math.floor(i / 48);
+    o.cells[i] = u <= 18 + v && (v < 13 || u > 7 + (v - 13) * 0.42) ? (v < 4 ? 2 : 1) : 0;
+  }
+  o.dirty = true;
+}
+
 export class Game {
   constructor({ random = Math.random, tone = () => {}, progress = () => {} } = {}) {
     this.baseRandom = random;
@@ -59,6 +68,8 @@ export class Game {
       w: 0.056,
       h: 0.034,
       dir: 1,
+      vertical: 0,
+      bank: 0,
       hull: 100,
       max: 50,
       shield: 50,
@@ -89,7 +100,8 @@ export class Game {
   deploy(n) {
     this.wave = n;
     this.stage = ((n - 1) % 10) + 1;
-    this.direction = 1;
+    this.flightTime = 0;
+    this.sortieTimer = 1.6;
     this.hitsTaken = this.phase = 0;
     this.enemyTimer = n === 1 ? 1.1 : 0.25;
     this.bossTimer = 1.6;
@@ -103,21 +115,16 @@ export class Game {
     if (this.section || this.mode === 'Daily')
       this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
     this.trains = isConvoy(this) ? linkFleet(this) : [];
-    const previous = n === 1 ? null : this.bunkers;
-    const bunkers = (this.bunkers = []);
-    for (const x of [0.16, 0.386, 0.614, 0.84]) {
-      const cells = new Uint8Array(48 * 24);
-      const old = previous?.[bunkers.length];
-      for (let i = 0; i < cells.length; i++) {
-        const u = Math.abs((i % 48) - 23.5),
-          v = (i / 48) | 0;
-        // Keep firing lanes open while the outer edges of the bunkers repair.
-        const cellX = x - 0.065 + (((i % 48) + 0.5) * 0.13) / 48;
-        if (old && (Math.abs(cellX - this.p.x) < 0.024 || (i + n) % 4 !== 0)) cells[i] = old.cells[i];
-        else if (u <= 18 + v && (v < 13 || u > 7 + (v - 13) * 0.42)) cells[i] = v < 4 ? 2 : 1;
-      }
-      bunkers.push({ x: x - 0.065, y: 0.725, w: 0.13, h: 0.064, cells });
-    }
+    // The pair of drifting shields continues through wave changes.
+    if (n === 1)
+      this.bunkers = [0.1, 0.9].map((x, index) => {
+        const cells = new Uint8Array(48 * 24);
+        const shield = { x: x - 0.065, y: 0.57 - index * 0.49, w: 0.13, h: 0.048, cells };
+        restoreShield(shield);
+        return shield;
+      });
+    // A new formation can appear around a ship flying near the top.
+    if (n > 1 && this.p.y < 0.62) this.p.immune = Math.max(this.p.immune, 0.85);
     this.screen = 'play';
     this.message(
       'W' +
@@ -279,11 +286,12 @@ export class Game {
     p.dashDuration = (perfect ? 1.2 : 2.4) / (1 + 0.25 * p.boost);
     p.dash = p.dashDuration;
     p.immune = Math.max(0.36, p.immune);
-    p.x = clamp(p.x + 0.16 * p.dir, 0.035, 0.965);
+    p.x = clamp(p.x + 0.16 * p.dir, 0.043, 0.957);
+    p.y = clamp(p.y + 0.09 * p.vertical, 0.19, 0.86);
     this.tone(450, 1250, 0.12);
   }
 
-  nova(x = this.p.x, y = 0.4, perfect = false) {
+  nova(x = this.p.x, y = Math.max(0.19, Math.min(0.4, this.p.y - 0.11)), perfect = false) {
     if (this.screen !== 'play' || this.p.nova > 0) return;
     this.p.nova = 9 / (1 + this.p.boost * 0.25);
     this.shake = 0.22;
@@ -321,13 +329,14 @@ export class Game {
         (b) => b.fromPlayer || Math.hypot((b.x - this.p.x) * 0.5625, b.y - this.p.y) > 0.16
       );
       this.p.parry = 0.3;
-      this.float(this.p.x, 0.79, 'DEFLECT', '#83f9ff');
+      this.float(this.p.x, this.p.y - 0.05, 'DEFLECT', '#83f9ff');
     }
     this.perfectTime = 0.22;
     const p = this.p;
     p.shield = Math.min(p.max, p.shield + p.resonance);
     // A late tap on Pulse still earns its extra shot.
-    if (this.weapon === 'Pulse') this.shoot(p.x, 0.838, { vx: 0, vy: -1.08, damage: p.damage }, true);
+    if (this.weapon === 'Pulse')
+      this.shoot(p.x, p.y - 0.022, { vx: 0, vy: -1.08, damage: p.damage }, true);
     this.score += 25 * this.multiplier;
     this.tone(1320, 980, 0.08, 0.5);
     this.progress('perfect', this);
@@ -380,7 +389,7 @@ export class Game {
     if (d > this.bass.age * 400) return;
     b.pushedBy = this.bass;
     b.vx += Math.sign(dx) * 0.105;
-    b.vy = Math.max(0.2, b.vy * 0.86);
+    b.vy *= 0.86;
   }
 
   fire(beat, repeat = false) {
@@ -400,11 +409,15 @@ export class Game {
     }
     for (const shot of shots) {
       if (p.crit && this.random() < p.crit) shot.damage *= 2;
-      this.shoot(p.x, 0.838, shot, true);
+      this.shoot(p.x, p.y - 0.022, shot, true);
+    }
+    // Tail gun covers fighters that slip behind a forward-flying ship.
+    if (!repeat && shots.length && this.invaders.some((o) => o.y > p.y + 0.02)) {
+      this.shoot(p.x, p.y + 0.02, { vx: 0, vy: 0.82, damage: p.damage * 0.75 }, true);
     }
     if (beat % 2 === 0) {
       for (let i = 0; i < p.drones; i++) {
-        this.shoot(p.x + (i ? -0.045 : 0.045), 0.824, { vx: 0, vy: -0.92, damage: 1 }, true);
+        this.shoot(p.x + (i ? -0.045 : 0.045), p.y - 0.036, { vx: 0, vy: -0.92, damage: 1 }, true);
       }
     }
   }
@@ -502,23 +515,44 @@ export class Game {
     }
     if (!p.regen) p.shield = Math.min(p.max, p.shield + dt * 10);
 
-    let dir = input.drag == null ? input.dir : clamp((input.drag - p.x) * 20, -1, 1);
+    for (const shield of this.bunkers) {
+      shield.y += dt * 0.118;
+      if (shield.y > 1) {
+        shield.y -= 1.1;
+        restoreShield(shield);
+      }
+    }
+    // Measure both axes in arena widths. Normalize the pair together so
+    // the ship keeps the drag heading while slowing down near its target.
+    let vertical =
+      input.dragY == null
+        ? (input.vertical ?? 0)
+        : ((clamp(input.dragY, 0.19, 0.86) - p.y) * 20 * 16) / 9;
+    let dir = input.drag == null ? (input.dir ?? 0) : (clamp(input.drag, 0.043, 0.957) - p.x) * 20;
     if (
       this.mode === 'Autopilot' &&
       invaders.length &&
-      !(this.refit && (input.drag != null || input.dir))
+      !(this.refit && (input.drag != null || input.dir || vertical))
     ) {
+      vertical = clamp((0.795 - p.y) * 10, -1, 1);
       const rank = (o) => o.y - Math.abs(center(o) - p.x);
       const target =
         invaders.find((o) => o.kind === 5) || invaders.reduce((a, b) => (rank(a) > rank(b) ? a : b));
       dir = clamp((center(target) - p.x) * 18, -1, 1);
       const danger = bullets.find(
-        (b) => !b.fromPlayer && Math.abs(b.x - p.x) < 0.06 && b.y > 0.66 && b.y < p.y
+        (b) => !b.fromPlayer && Math.abs(b.x - p.x) < 0.06 && b.y > p.y - 0.17 && b.y < p.y
       );
       if (danger) dir = danger.x < p.x ? 1 : -1;
     }
-    if (dir) p.dir = Math.sign(dir);
-    p.x = clamp(p.x + dt * (this.ship === 0 ? 0.73 : 0.65) * dir, 0.035, 0.965);
+    const length = Math.hypot(dir, vertical);
+    if (length > 0.025) {
+      p.dir = dir / length;
+      p.vertical = vertical / length;
+    }
+    const distance = (dt * (this.ship === 0 ? 0.73 : 0.65)) / Math.max(1, length);
+    p.x = clamp(p.x + distance * dir, 0.043, 0.957);
+    p.y = clamp(p.y + (distance * vertical * 9) / 16, 0.19, 0.86);
+    p.bank += (dir / Math.max(1, length) - p.bank) * Math.min(1, dt * 11);
     if (this.encore) {
       const last = this.encore;
       this.encore = Math.max(0, last - dt);
@@ -537,6 +571,19 @@ export class Game {
     if (beat) this.fire(beat);
     moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
     if (this.screen !== 'play') return;
+    if (!p.immune) {
+      const contact = invaders.find(
+        (o) =>
+          !(o.vanish > 0) &&
+          Math.abs(center(o) - p.x) < o.w / 2 + 0.016 &&
+          Math.abs(o.y + o.h / 2 - p.y) < o.h / 2 + 0.012
+      );
+      if (contact) {
+        this.damage(contact.ramming ? 48 : 32);
+        if (this.screen !== 'play') return;
+        if (contact.kind < 4) this.hit(contact, 1);
+      }
+    }
     if (!saucer.active && (saucer.timer -= dt) <= 0) {
       Object.assign(saucer, { active: true, x: -0.1, hp: 2, timer: 16 });
     }
@@ -559,7 +606,7 @@ export class Game {
         b.grazed = true;
         this.score += 35 * this.multiplier;
         this.charge(7);
-        this.float(p.x, 0.81, 'GRAZE +' + 35 * this.multiplier, '#88fcff');
+        this.float(p.x, p.y - 0.05, 'GRAZE +' + 35 * this.multiplier, '#88fcff');
       }
       if (b.bounces && (b.x < 0 || b.x > 1)) {
         b.bounces--;

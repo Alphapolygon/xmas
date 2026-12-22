@@ -34,7 +34,7 @@ export function collect(g, index) {
   if (index === 2) g.p.hull = 100;
   if (index === 6) g.p.immune = Math.max(g.p.immune, seconds);
   if (seconds) g.buffs[name] = seconds;
-  g.float(g.p.x, 0.8, name, color);
+  g.float(g.p.x, g.p.y - 0.05, name, color);
   g.tone(550, 1100, 0.14);
 }
 
@@ -50,7 +50,7 @@ export function takeRefit(g, lane) {
   const [name, , apply] = g.refit.options[lane];
   apply(g.p);
   g.level++;
-  g.float(g.p.x, 0.8, name, '#6dffdb');
+  g.float(g.p.x, g.p.y - 0.05, name, '#6dffdb');
   g.tone(450, 1320, 0.23);
   g.refit = null;
 }

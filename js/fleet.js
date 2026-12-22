@@ -1,8 +1,8 @@
 import { moveTrains } from './convoy.js';
 export const sectors = [
-  'Orbital ornaments',
-  'Gift convoy',
-  'Reindeer dive',
+  'Glacier patrol',
+  'Emerald delta',
+  'Violet descent',
   'Blizzard',
   'Santa Prime',
   'Frozen satellite',
@@ -33,8 +33,8 @@ export function formation(wave) {
     });
   }
   if (stage % 5 === 0) {
-    add(0.5, 0.21, 4, 16 + 2 * wave, 0.15, 0.134);
-    for (const x of [0.36, 0.64]) add(x, 0.35, 5, 4 + Math.floor(wave / 5), 0.074, 0.065);
+    add(0.5, 0.21, 4, 16 + 2 * wave, 0.246, 0.131);
+    for (const x of [0.33, 0.67]) add(x, 0.35, 5, 4 + Math.floor(wave / 5), 0.076, 0.05);
     return fleet;
   }
   const rows = stage === 1 ? 3 : 4;
@@ -46,9 +46,12 @@ export function formation(wave) {
       if (stage === 6 && (r === 1 || r === 2) && d < 2) continue;
       if ((stage === 4 || stage === 8) && (r + c) % 2 && r > 0) continue;
       const kind = stage === 1 || r === 0 ? 1 : stage === 2 || (stage !== 3 && r < 3) ? 2 : 3;
-      const y = 0.2 + r * 0.066 + (stage === 3 ? (3 - d) * 0.028 : 0);
+      const offset = [(3 - d) * 0.035, d * 0.027, Math.sin(c * 1.6) * 0.036, (c % 2) * 0.048][
+        (stage - 1) % 4
+      ];
+      const y = 0.2 + r * 0.084 + offset;
       const hp = (kind === 3 || (kind === 2 && stage === 2) ? 2 : 1) + Math.floor((wave - 1) / 10);
-      add(0.5 + (c - 3) * 0.094, y, kind, hp, 0.04 + 0.006 * kind, 0.032, c * 0.7 + r * 1.1);
+      add(0.5 + (c - 3) * 0.094, y, kind, hp, 0.05 + 0.005 * kind, 0.034, c * 0.35 + r * 1.05);
     }
   }
   // Introduce one new threat at a time, keeping standard enemies in the mix.
@@ -87,7 +90,8 @@ function special(g, o, dt) {
         if (peer) {
           [o.x, peer.x] = [peer.x, o.x];
           [o.y, peer.y] = [peer.y, o.y];
-        } else o.x = 1 - o.x - o.w;
+          [o.slot, peer.slot] = [peer.slot, o.slot];
+        } else if (o.slot) o.slot.x = 1 - o.slot.x - o.w;
       }
     } else if (o.clock <= 0) {
       o.vanish = 0.48;
@@ -116,22 +120,22 @@ function special(g, o, dt) {
   if (o.ramming && o.clock <= 0) {
     o.x += (o.aim - o.w / 2 - o.x) * dt * 3;
     o.y += dt * 0.52;
-    if (o.y >= g.p.y - 0.027) {
-      if (Math.abs(o.x + o.w / 2 - g.p.x) < 0.054) g.damage(48);
+    if (o.y > 0.97) {
       g.explode(o.x, o.y);
       g.invaders.splice(g.invaders.indexOf(o), 1);
     }
   }
   if (o.role === 'ace' && o.clock <= 0) {
-    arm(o, g.p.x, 0.7);
+    arm(o, g.p.x, 0.7, g.p.y);
     o.clock = 1.95;
   }
 }
 
-export function arm(o, target, delay = 0.52) {
+export function arm(o, target, delay = 0.52, targetY = null) {
   if (o.warn > 0) return false;
   o.cue = null;
   o.warn = delay;
+  o.targetY = targetY;
   o.target = o.kind === 2 ? o.x + o.w / 2 : target;
   return true;
 }
@@ -148,33 +152,44 @@ export function moveFleet(g, dt, beat = 0) {
     g.phase = phase;
     if (phase > 1) g.message(phase === 3 ? 'OVERDRIVE · Watch the fans' : 'Shields down · Fire!');
   }
-  const speed =
-    (0.055 + Math.min(0.075, wave * 0.006) + 0.04 / invaders.length) *
-    (phase === 3 || stage === 7 ? 1.45 : 1) *
-    (g.section?.speed ?? 1) *
-    Math.min(1.6, 1 + Math.max(0, wave - 10) * 0.02);
-  // Clamp movement once for the whole formation so edges cannot jitter.
-  let dx = chained ? 0 : g.direction * speed * dt;
   const formation = invaders.filter((o) => !o.ramming);
-  const min = Math.min(...formation.map((o) => o.x));
-  const max = Math.max(...formation.map((o) => o.x + o.w));
-  const edge = min + dx < 0.035 || max + dx > 0.965;
-  if (edge) {
-    dx = g.direction > 0 ? 0.965 - max : 0.035 - min;
-    g.direction *= -1;
-  }
   const chilled = invaders.some((o) => o.chill > 0);
+  const tempo = (0.84 + Math.min(1, wave * 0.049)) * (g.section?.speed ?? 1) * (phase === 3 ? 1.42 : 1);
+  g.flightTime += dt * tempo * (chilled ? 0.65 : 1);
+  // A pair breaks rank on a downbeat, or on a timer in silence.
+  if (!boss && !chained && formation.length > 2) {
+    g.sortieTimer -= dt;
+    if (g.sortieTimer <= 0 || (beat && beat % 4 === 0 && g.sortieTimer < 0.72)) {
+      const wings = formation.filter((o) => !o.role && !o.dive && o.warn <= 0);
+      for (const wing of [wings[0], wings.at(-1)]) {
+        if (!wing || wing.dive) continue;
+        wing.dive = 3.6;
+        wing.aim = 0.5 + (p.x - 0.5) * 0.64 + (wing.x < 0.5 ? -0.13 : 0.13);
+      }
+      g.sortieTimer = Math.max(2.1, 4.4 - wave * 0.15);
+    }
+  }
   for (const o of invaders) {
     if (o.ramming || o.vanish > 0) continue;
-    o.x += dx * (chilled && !edge ? 0.65 : 1);
-    if (edge && !boss) o.y += 0.019;
     o.chill = Math.max(0, o.chill - dt);
     o.hitFlash = Math.max(0, o.hitFlash - 6 * dt);
-    if (o.dive > 0) {
-      const height = (t) => Math.sin((t * Math.PI) / 1.8) * 0.18;
-      const next = Math.max(0, o.dive - dt);
-      o.y += height(next) - height(o.dive);
-      o.dive = next;
+    if (!chained) {
+      // Evaluate from the formation slot to avoid drift across repeated runs.
+      const slot = (o.slot ??= { x: o.x, y: o.y });
+      const t = g.flightTime,
+        s = o.phase;
+      const lastX = o.x;
+      o.x = slot.x + (boss ? 0.22 : 0.111) * Math.sin(t + s * 0.3) + 0.023 * Math.sin(t * 1.83 + s);
+      o.y = slot.y + 0.024 * Math.sin(t * 1.51 + s) + 0.015 * (1 - Math.cos(t + s));
+      if (o.dive) {
+        o.dive = Math.max(0, o.dive - dt * (o.chill ? 0.6 : 1));
+        const turn = Math.PI * (1 - o.dive / 3.6);
+        const u = Math.sin(turn) ** 2;
+        o.x += (o.aim - o.w / 2 - o.x) * u + 0.085 * Math.sin(turn * 2);
+        o.y += (0.82 - o.y) * u;
+      }
+      o.x = Math.max(0.026, Math.min(0.974 - o.w, o.x));
+      o.bank = Math.max(-1, Math.min(1, ((o.x - lastX) * 3) / dt));
     }
     if (o.warn > 0) {
       const clock = g.clock;
@@ -194,8 +209,14 @@ export function moveFleet(g, dt, beat = 0) {
         o.cue = null;
         const x = o.x + o.w / 2,
           y = o.y + o.h;
-        const vy = o.kind === 1 ? 0.65 : 0.4;
-        const aim = o.kind === 2 ? 0 : ((o.target - x) * vy) / Math.max(0.12, p.y - y);
+        // Normalize in screen pixels so a target alongside the shooter
+        // can't produce an arbitrarily fast horizontal projectile.
+        const dx = o.kind === 2 ? 0 : o.target - x,
+          dy = (o.targetY ?? p.y) - y;
+        const speed = o.kind === 1 ? 0.65 : 0.4;
+        const length = Math.hypot((dx * 9) / 16, dy);
+        const aim = length ? (speed * dx) / length : 0,
+          vy = length ? (speed * dy) / length : speed;
         const fan =
           o.role === 'ace' ? 2 : o.kind === 4 ? phase + (o.burst ? 1 : 0) : o.kind === 3 ? 1 : 0;
         o.burst = false;
@@ -203,17 +224,12 @@ export function moveFleet(g, dt, beat = 0) {
       }
     }
   }
-  if (formation.some((o) => o.y + o.h > 0.68 && !o.dive)) {
-    for (const o of formation) o.y -= 0.17;
-    g.damage(110);
-  }
-
   // Do not cancel an already telegraphed attack when a build begins.
-  if (boss && g.bossCharge && arm(boss, p.x, 1.05)) {
+  if (boss && g.bossCharge && arm(boss, p.x, 1.05, p.y)) {
     boss.burst = true;
     g.bossCharge = false;
     g.bossTimer = 2.3;
-  } else if (boss && (g.bossTimer -= dt) <= 0 && arm(boss, p.x)) {
+  } else if (boss && (g.bossTimer -= dt) <= 0 && arm(boss, p.x, 0.52, p.y)) {
     g.bossTimer = [0, 1.8, 1.32, 0.94][phase];
   }
   // Section accents cue fresh attacks while a timer covers long silent gaps.
@@ -224,8 +240,7 @@ export function moveFleet(g, dt, beat = 0) {
     const ready = formation.filter((o) => o !== boss && o.warn <= 0 && !(o.vanish > 0));
     if (ready.length) {
       const o = ready[Math.floor(random() * ready.length)];
-      arm(o, p.x);
-      if (!chained && [3, 7, 9].includes(stage) && !o.role && !o.dive && o.y < 0.47) o.dive = 1.8;
+      arm(o, p.x, 0.52, p.y);
       g.enemyTimer = Math.max(0.31, 1.05 - 0.067 * wave);
     } else g.enemyTimer = 0.08;
   }
@@ -242,7 +257,7 @@ export function moveFleet(g, dt, beat = 0) {
     }
     if (stage === 6 && !chained) {
       // The satellite formation rotates its outer columns through a half turn.
-      for (const o of formation) o.x = 1 - o.x - o.w;
+      for (const o of formation) if (o.slot) o.slot.x = 1 - o.slot.x - o.w;
     }
     g.hazardTimer = stage === 8 ? 0.78 : 3.2;
   }

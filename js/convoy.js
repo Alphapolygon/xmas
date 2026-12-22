@@ -3,7 +3,8 @@ import { seeded } from './routes.js';
 // One convoy per five-wave sector. Daily and Song Run shift its arrival.
 export function isConvoy(g) {
   const block = Math.floor((g.wave - 1) / 5);
-  const seed = g.mode === 'Daily' ? g.day : g.route.length ? g.route[block * 5]?.seed : null;
+  const seed =
+    g.mode === 'Daily' ? g.day : g.route.length ? g.route[(block * 5) % g.route.length]?.seed : null;
   const slot = seed ? 1 + Math.floor(seeded(seed + ' convoy ' + block)() * 3) : 2;
   return (g.wave - 1) % 5 === slot;
 }

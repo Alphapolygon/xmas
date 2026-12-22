@@ -30,34 +30,45 @@ Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms o
 
 ## Continuous flight
 
-The music keeps playing as the next formation enters. Three capsules fall toward the ship. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. In Autopilot you control steering during the selection.
+Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, saucers and existing power-ups carry over. Bunkers repair a quarter of their cells per wave while leaving the ship's firing lane open. Three capsules fall toward the ship. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
 
 Catch gold crystals for points. Colored drops grant Overdrive, Shield, Repair, Multishot, Lightning, Freeze, Star immunity or a Mystery reward. Kills, grazes and timed taps charge **FEVER**. When full, it automatically applies rapid fire and double points for 16 beats. Missing taps gradually drains unspent charge.
 
+Bass kicks send a turquoise shockwave from the ship that slows nearby hostile shots and pushes them sideways once. Enemies favor snare accents for their volleys when a snare is close enough to the normal attack beat. Rising energy adds FEVER charge. During a boss fight it also queues a wider spread with a **Surge** warning. The detector estimates percussion from frequency bands, so cues vary with the mix.
+
 Red marks on the beat meter predict enemy volleys. Every fourth consecutive perfect tap deflects nearby enemy shots. Adjust **Beat delay** in Settings if the sound and the meter feel out of sync. Increase the delay when audio reaches your ears after the light. During silence or missing beat data enemies fall back to timed attacks.
 
-Serpent convoys arrive on Arcade waves 3 and 8. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Watch for red diving reindeer, vanishing purple elves, orange chain-reacting gifts, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Break both green nodes to expose Santa Prime every fifth wave.
+Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Watch for red diving reindeer, vanishing purple elves, orange chain-reacting gifts, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Break both green nodes to expose Santa Prime every fifth wave.
 
 ## Game modes and records
 
-| Mode      | Rules                                                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Arcade    | Ten waves with bosses on waves 5 and 10                                                                                 |
-| Daily     | Ten waves seeded by UTC date, using Comet and Polar Circuit                                                             |
-| Song Run  | Ten waves generated from the selected track. Choose Music, load an MP3 with at least eight detected beats, then launch. |
-| Endless   | Three lives, escalating enemy speed and health beyond wave ten                                                          |
-| Survival  | One life, unlimited waves                                                                                               |
-| Autopilot | Assisted steering and no career rewards                                                                                 |
+Every mode continues until you lose your last life or choose **End run** in the pause menu. Every tenth clear earns a milestone without pausing the action. The next wave retains your score, equipment and lives. Previous Arcade records and medals remain in the pilot log.
 
-Song Run divides the beat intervals across the entire recording into ten sections. Each section influences movement speed, attack accents and the formation pattern. Bosses and convoys have their own shapes. Waves advance on kills. The selected track loops until the run ends.
+| Mode      | Rules                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Daily     | Waves seeded by UTC date, using Comet and Polar Circuit                                                                        |
+| Song Run  | Continuous waves generated from the selected track. Choose Music, load an MP3 with at least eight detected beats, then launch. |
+| Endless   | Three lives, escalating enemy speed and health beyond wave ten                                                                 |
+| Survival  | One life, unlimited waves                                                                                                      |
+| Autopilot | Assisted steering and no career rewards                                                                                        |
+
+Song Run divides the beat intervals across the entire recording into ten sections. Each section influences movement speed, attack accents and the formation pattern. The ten-section sequence repeats at higher difficulty. Bosses and convoys have their own shapes. Waves advance on kills. The selected track loops until the run ends.
 
 The local leaderboard shows the top ten manual results plus daily and song records. Song Run remembers the track name and best score in this browser. The audio itself stays on your device. The hangar unlocks Bastion after 4 cleared waves, Wisp after 10 and Gemini after 20. Hull colors unlock after 3, 10 and 25 waves. Settings, achievements and progress use local storage when available.
 
 ## Sound and graphics
 
-The bundled MP3 streams through an HTML audio element. The beat grid spans its duration at 155 BPM with a 114 ms offset measured from bass attacks. To replace the track, update the asset and calibrate `BPM` and `OFFSET` in `js/rhythm.js`.
+The bundled MP3 streams through an HTML audio element. The beat grid spans its duration at 155 BPM with a 114 ms offset measured from bass attacks. The per-beat percussion data in `js/polar-circuit.js` lets the game stream the bundled track without decoding it in full. For a replacement, update the asset and calibrate `BPM` and `OFFSET` in `js/rhythm.js`. Rebuild `POLAR_MARKS` using the result of this snippet in the local preview's browser console.
 
-Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and the game retains the timestamps for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
+```js
+const { accents } = await import('./js/beat-worker.js');
+const { makeGrid } = await import('./js/rhythm.js');
+const bytes = await (await fetch('./audio/polar-circuit.mp3')).arrayBuffer();
+const buffer = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(bytes);
+console.log(accents(buffer.getChannelData(0), buffer.sampleRate, makeGrid(buffer.duration)));
+```
+
+Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and measures attacks around 76 Hz, 205 Hz and 3.4 kHz. The game caches timestamps and percussion cues for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
 
 Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lighting every frame. WebGPU adds optional half-resolution bloom over the Canvas2D scene. Choose Fast and Canvas2D to minimize rendering work. Settings also include reduced motion, high contrast and mirrored controls.
 

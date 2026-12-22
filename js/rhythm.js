@@ -2,6 +2,9 @@
 export const BPM = 155;
 export const PERIOD = 60 / BPM;
 export const OFFSET = 0.114;
+export const KICK = 1,
+  SNARE = 2,
+  BUILD = 4;
 export const PERFECT = 0.095;
 
 export function makeGrid(duration) {
@@ -16,7 +19,8 @@ export class Rhythm {
     this.reset([]);
   }
 
-  reset(beats) {
+  reset(beats, marks = '') {
+    this.marks = marks;
     this.beats = beats;
     this.cursor = 0;
     this.lastTime = -1;
@@ -39,19 +43,24 @@ export class Rhythm {
     return { count, phase: until < since ? 1 : 0, distance: Math.min(since, until), fallback: false };
   }
 
-  // Reserve the first audible beat that gives the player enough reaction time.
+  // Prefer a nearby snare after the minimum warning time. Never hold a
+  // volley indefinitely waiting for a suitable transient.
   cue(lead) {
     if (this.fallback) return null;
+    let first = null;
     for (let i = this.cursor; i < this.beats.length; i++) {
       const delay = this.beats[i] - this.lastTime;
-      if (delay > lead + 0.78) return null;
-      if (delay >= lead) return { time: this.beats[i], index: i, grid: this.beats };
+      if (delay > lead + 0.78 || (first && this.beats[i] - first.time > 0.45)) break;
+      if (delay < lead) continue;
+      const cue = { time: this.beats[i], index: i, grid: this.beats };
+      if (this.marks[i] & SNARE) return cue;
+      first ??= cue;
     }
-    return null;
+    return first;
   }
 
   update(dt, time, boost = false) {
-    if (time < this.lastTime) this.reset(this.beats);
+    if (time < this.lastTime) this.reset(this.beats, this.marks);
     this.stalled = this.lastTime === time ? this.stalled + dt : 0;
     this.lastTime = time;
     const before = this.cursor;

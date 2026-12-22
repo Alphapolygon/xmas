@@ -74,7 +74,7 @@ export function drift(g, dt) {
     const d = g.loot[i],
       dx = p.x - d.x,
       dy = p.y - d.y;
-    if (d.type === -1 && (g.entrance > 0 || Math.hypot(dx, dy) < 0.26)) {
+    if (d.type === -1 && (g.magnet > 0 || Math.hypot(dx, dy) < 0.26)) {
       d.x += dx * dt * 9;
       d.y += dy * dt * 9;
     } else d.y += d.vy * dt;

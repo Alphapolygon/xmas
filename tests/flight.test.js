@@ -8,11 +8,10 @@ import { collect, drift } from '../js/loot.js';
 import { newProfile, record } from '../js/progress.js';
 import { seeded, songRoute } from '../js/routes.js';
 
-function setup(wave = 1, mode = 'Arcade', options = {}) {
+function setup(wave = 1, mode = 'Endless', options = {}) {
   const g = new Game({ random: seeded('pilot') });
   g.start(mode, options);
   if (wave > 1) g.deploy(wave);
-  while (g.entrance > 0) g.step(1 / 120, { dir: 0 });
   return g;
 }
 
@@ -22,7 +21,10 @@ test('no refit menu, no paused timer and one automatic choice at the nearest lan
   g.step(1 / 120, { dir: 0 });
   assert.equal(g.screen, 'play');
   assert.equal(g.wave, 2);
-  assert.ok(g.entrance);
+  assert.ok(g.invaders.every((o) => o.y >= 0.14));
+  const x = g.invaders[0].x;
+  g.step(1 / 120, { dir: 0 });
+  assert.notEqual(g.invaders[0].x, x);
   const picks = [];
   g.refit.options = g.refit.options.map(([name, desc], index) => [name, desc, () => picks.push(index)]);
   for (let i = 0; i < 380; i++) g.step(1 / 120, { dir: 1 }, i % 48 === 0 ? 1 : 0);
@@ -148,7 +150,7 @@ test('Endless escalates after ten waves and ship bonuses reset with a new run', 
   for (let i = 0; i < 180; i++) g.step(1 / 120, { dir: 0 });
   assert.equal(g.wave, 11);
   assert.ok(g.invaders[0].hp > 1);
-  g.start('Arcade', { ship: 1 });
+  g.start('Endless', { ship: 1 });
   assert.equal(g.p.drones, 0);
   assert.equal(g.p.shield, 90);
 });
@@ -184,3 +186,35 @@ test('every fourth perfect tap deflects nearby projectiles and preserves distant
   assert.equal(g.bullets.filter((b) => !b.fromPlayer).length, 1);
   assert.ok(g.p.parry > 0);
 });
+
+for (const mode of ['Endless', 'Daily', 'Song Run', 'Survival', 'Autopilot']) {
+  test(mode + ' continues through waves 10 and 20 with loadout, score and projectiles intact', () => {
+    const beats = Array.from({ length: 160 }, (_, i) => i * 0.39);
+    const profile = newProfile();
+    const g = setup(1, mode, { beats });
+    g.progress = (event, game) => record(profile, event, game);
+    g.score = 3200;
+    g.p.damage = 3;
+    g.weapon = 'Rail';
+    for (let n = 1; n <= 20; n++) {
+      g.invaders.length = 0;
+      g.shoot(0.35, 0.55, { vx: 0, vy: -0.8, damage: 1 }, true);
+      const shot = g.bullets.at(-1);
+      g.step(1 / 120, { dir: 0 });
+      assert.equal(g.wave, n + 1);
+      assert.equal(g.screen, 'play');
+      assert.ok(g.invaders.length > 0 && g.bullets.includes(shot));
+      if (mode === 'Song Run') assert.equal(g.section, g.route[n % 10]);
+    }
+    assert.equal(g.weapon, 'Rail');
+    assert.ok(g.p.damage >= 3);
+    assert.ok(g.score >= 3200);
+    assert.equal(profile.scores.length, 0);
+    if (mode !== 'Autopilot') {
+      assert.ok(profile.awards.includes(5));
+      assert.equal(profile.wins, 2);
+      g.finish();
+      assert.equal(profile.scores[0].wave, 21);
+    }
+  });
+}

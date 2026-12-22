@@ -11,10 +11,9 @@ function setup(wave = 1) {
   const g = new Game({
     random: () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
   });
-  g.start('Arcade');
+  g.start('Endless');
   if (wave !== 1) {
     g.deploy(wave);
-    while (g.entrance > 0) g.step(1 / 120, { dir: 0 });
   }
   return g;
 }
@@ -44,7 +43,7 @@ for (const wave of [8, 9, 10, 11, 15]) {
   });
 }
 
-test('boss requires both nodes, enters overdrive and ends Arcade', () => {
+test('boss requires both nodes, enters overdrive and hands off to wave eleven', () => {
   const g = setup(10);
   const [boss, a, b] = g.invaders;
   g.hit(a, 100);
@@ -60,7 +59,8 @@ test('boss requires both nodes, enters overdrive and ends Arcade', () => {
   g.step(0.01, {});
   assert.ok(g.encore > 0);
   for (let i = 0; i < 180; i++) g.step(1 / 120, { dir: 0 });
-  assert.equal(g.screen, 'won');
+  assert.equal(g.screen, 'play');
+  assert.equal(g.wave, 11);
 });
 
 test('Survival continues past ten waves and ends on the first lost life', () => {
@@ -131,7 +131,7 @@ test('achievements unlock once, persist as data, and exclude Autopilot', () => {
   assert.ok(record(profile, 'clear', g).includes('Aurora hull unlocked'));
   g.start('Autopilot');
   const snapshot = JSON.parse(JSON.stringify(profile));
-  record(profile, 'win', g);
+  record(profile, 'loss', g);
   assert.deepEqual(profile, snapshot);
 });
 

@@ -33,7 +33,7 @@ export function panelContent(page, g, profile) {
         eyebrow(paused ? 'Flight paused · W' + g.wave : 'Polar Circuit   /   Best ' + profile.best) +
         `<h1>XENO <i>BEAT</i></h1>
         <p>Steer through the fleet. Guns fire on the beat.<br>Steer into a capsule to upgrade in flight.</p>
-        ${select('mode', 'New run', ['Arcade', 'Daily', 'Song Run', 'Endless', 'Survival', 'Autopilot'])}
+        ${select('mode', 'New run', ['Endless', 'Daily', 'Song Run', 'Survival', 'Autopilot'])}
         <label>Ship<select id="ship">${ships.map(([name, waves], i) => '<option value="' + i + '" ' + (profile.waves < waves ? 'disabled' : '') + '>' + name + (profile.waves < waves ? ' · ' + waves + ' waves' : '') + '</option>').join('')}</select></label>
         <small id="trait"></small>
         <button class="primary" id="go">${paused ? 'Resume' : 'Launch  ›'}</button>
@@ -43,7 +43,7 @@ export function panelContent(page, g, profile) {
         ${
           paused
             ? '<button id="restart" class="sub">Restart run</button><button id="quit" class="sub">End run</button>'
-            : '<small id="hint">Arcade · 10 waves</small>'
+            : '<small id="hint">Endless · Three lives</small>'
         }`
       );
     }
@@ -108,6 +108,10 @@ export function panelContent(page, g, profile) {
           'Red beat marks show when enemies will fire. Every fourth perfect tap clears nearby shots. Adjust beat delay in Settings to match your speakers.'
         ) +
         entry(
+          'Music',
+          'Bass rings push enemy shots aside. Snare hits cue incoming fire. Rising energy charges FEVER and warns of a wider boss volley.'
+        ) +
+        entry(
           'Refits',
           'Steer into one of three lanes. The closest capsule applies if you miss. Each lasts for the run.'
         ) +
@@ -129,7 +133,7 @@ export function panelContent(page, g, profile) {
         ) +
         entry(
           'Modes',
-          'Daily uses the same UTC seed, ship and music for everyone. Song Run builds ten waves from your selected track. Endless starts with three lives, Survival with one.'
+          'All modes continue until defeat or End run. Bosses arrive every fifth wave. Daily uses a UTC seed. Song Run cycles through ten sections of your track. Survival gives you one life.'
         ) +
         entry('Shift', 'Dash in your last direction. On-beat dashes recharge twice as fast.') +
         entry('E', 'Nova clears hostile shots. Tap the upper arena to aim. Time it for extra damage.') +
@@ -147,7 +151,7 @@ export function panelContent(page, g, profile) {
         eyebrow('Career · manual runs only') +
         '<h2>Pilot log</h2>' +
         entry('Best', profile.best + ' points · Wave ' + profile.deepest) +
-        entry('Cleared', profile.waves + ' waves · ' + profile.wins + ' wins') +
+        entry('Cleared', profile.waves + ' waves · ' + profile.wins + ' ten-wave clears') +
         entry('Perfect', profile.perfects + ' taps · Best streak ' + profile.streak) +
         '<label>Hull paint<select id="paint">' +
         options.join('') +
@@ -163,7 +167,7 @@ export function panelContent(page, g, profile) {
         logo +
         eyebrow('Wave ' + g.wave + ' · ' + g.mode) +
         '<h2>' +
-        (page === 'won' ? 'Grid saved' : 'Signal lost') +
+        'Signal lost' +
         '</h2><p>' +
         g.score +
         ' points</p><p id="toast"></p>' +
@@ -185,7 +189,12 @@ export function hud(g, audio, award) {
   const boss = g.invaders.find((o) => o.kind === 4);
   $('boss').hidden = !boss;
   if (boss) {
-    label('phase', ['Santa Prime', 'Shielded', 'Exposed', 'Overdrive'][g.phase]);
+    label(
+      'phase',
+      boss.burst || g.bossCharge
+        ? 'Surge · dodge'
+        : ['Santa Prime', 'Shielded', 'Exposed', 'Overdrive'][g.phase]
+    );
     $('health').max = boss.maxHp;
     $('health').value = boss.hp;
   }
@@ -195,7 +204,7 @@ export function hud(g, audio, award) {
     g.refit
       ? g.trains.length
         ? 'SERPENT CONVOY  ·  STEER TO CHOOSE'
-        : 'STEER TO CHOOSE  ·  NEAREST AUTO-EQUIPS'
+        : 'W' + g.wave + '  ·  STEER TO CHOOSE'
       : award || (g.noticeTime > 0 ? g.notice : '')
   );
   label(

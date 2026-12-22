@@ -3,7 +3,7 @@ import { drop, drift, newLanes, takeRefit } from './loot.js';
 import { remix, seeded, today, songRoute } from './routes.js';
 import { clamp, entry, erode, volley, weapons } from './combat.js';
 import { formation, moveFleet, sectors } from './fleet.js';
-import { PERFECT } from './rhythm.js';
+import { PERFECT, KICK, BUILD } from './rhythm.js';
 
 const center = (o) => o.x + o.w / 2;
 
@@ -12,7 +12,7 @@ export class Game {
     this.baseRandom = random;
     this.tone = tone;
     this.progress = progress;
-    this.start('Arcade');
+    this.start('Endless');
     this.screen = 'menu';
   }
 
@@ -21,6 +21,8 @@ export class Game {
     this.ship = mode === 'Daily' ? 0 : ship;
     this.track = track;
     this.clock = null;
+    this.bass = null;
+    this.rise = this.buildCooldown = 0;
     this.route = mode === 'Song Run' ? songRoute(beats) : [];
     this.random =
       mode === 'Daily'
@@ -29,7 +31,10 @@ export class Game {
           ? seeded(this.route.map((s) => s.seed).join('|'))
           : this.baseRandom;
     this.level = 1;
-    this.meter = this.fever = this.shake = this.entrance = this.encore = 0;
+    this.meter = this.fever = this.shake = this.magnet = this.encore = 0;
+    this.bullets = [];
+    this.echo = null;
+    this.saucer = { active: false, x: -0.1, y: 0.145, w: 0.085, h: 0.032, timer: 8 };
     this.echoShot = 0;
     this.refit = null;
     this.loot = [];
@@ -40,7 +45,6 @@ export class Game {
     this.explosions = [];
     this.flares = [];
     this.arcs = [];
-    this.ending = false;
     this.beatLength = 0.387;
     this.lastBeat = -1;
     this.beatNo = 0;
@@ -87,32 +91,30 @@ export class Game {
     this.stage = ((n - 1) % 10) + 1;
     this.direction = 1;
     this.hitsTaken = this.phase = 0;
-    this.enemyTimer = 1.1;
+    this.enemyTimer = n === 1 ? 1.1 : 0.25;
     this.bossTimer = 1.6;
     this.hazardTimer = 3;
-    this.bullets = [];
-    this.section = this.route[n - 1];
+    this.section = this.route[this.stage - 1];
     this.waveBeat = 0;
-    this.entrance = n > 1 ? 1.35 : 0;
-    this.entryWait = n > 1 && n % 5 === 0 ? 0.45 : 0;
-    this.echoShot = 0;
-    this.echo = null;
-    this.saucer = { active: false, x: -0.1, y: 0.145, w: 0.085, h: 0.032, timer: 8 };
+    this.bossCharge = false;
+    // The overlap timer only attracts dropped crystals. Combat is live from tick one.
+    this.magnet = n > 1 ? 0.42 : 0;
     this.invaders = formation(n);
     if (this.section || this.mode === 'Daily')
       this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
     this.trains = isConvoy(this) ? linkFleet(this) : [];
-    for (const o of this.invaders) {
-      o.home = o.y;
-      if (this.entrance) o.y -= 0.53;
-    }
+    const previous = n === 1 ? null : this.bunkers;
     const bunkers = (this.bunkers = []);
     for (const x of [0.16, 0.386, 0.614, 0.84]) {
       const cells = new Uint8Array(48 * 24);
+      const old = previous?.[bunkers.length];
       for (let i = 0; i < cells.length; i++) {
         const u = Math.abs((i % 48) - 23.5),
           v = (i / 48) | 0;
-        if (u <= 18 + v && (v < 13 || u > 7 + (v - 13) * 0.42)) cells[i] = v < 4 ? 2 : 1;
+        // Keep firing lanes open while the outer edges of the bunkers repair.
+        const cellX = x - 0.065 + (((i % 48) + 0.5) * 0.13) / 48;
+        if (old && (Math.abs(cellX - this.p.x) < 0.024 || (i + n) % 4 !== 0)) cells[i] = old.cells[i];
+        else if (u <= 18 + v && (v < 13 || u > 7 + (v - 13) * 0.42)) cells[i] = v < 4 ? 2 : 1;
       }
       bunkers.push({ x: x - 0.065, y: 0.725, w: 0.13, h: 0.064, cells });
     }
@@ -136,29 +138,20 @@ export class Game {
     return (this.fever ? 2 : 1) * (1 + Math.min(4, Math.floor(this.combo / 4)));
   }
 
-  finish(win) {
-    this.screen = win ? 'won' : 'lost';
-    this.progress(win ? 'win' : 'loss', this);
+  finish() {
+    this.screen = 'lost';
+    this.progress('loss', this);
   }
 
   clear() {
-    this.bullets.length = 0;
-    this.echo = null;
     if (this.refit) takeRefit(this, clamp(Math.round((this.p.x - 0.18) / 0.32), 0, 2));
-    this.ending = this.wave === 10 && ['Arcade', 'Song Run', 'Daily'].includes(this.mode);
     if (this.wave % 5 === 0) {
       this.encore = 1.35;
-      this.saucer.active = false;
-      this.shake = 0.7;
+      this.shake = 0.32;
       this.message('SANTA PRIME  /  SHATTERED');
       this.tone(470, 36, 1.1);
-      return;
     }
-    this.advance();
-  }
-
-  advance() {
-    if (this.ending) return this.finish(true);
+    if (this.wave % 10 === 0) this.float(0.5, 0.56, 'WAVE ' + this.wave + ' CLEARED', '#64ffed');
     this.progress('clear', this);
     this.refit = newLanes(this);
     this.deploy(this.wave + 1);
@@ -195,7 +188,7 @@ export class Game {
     p.hull -= Math.ceil(Math.max(0, amount - p.shield));
     p.shield = Math.max(0, p.shield - amount);
     if (p.hull <= 0) {
-      if (--p.lives <= 0) return this.finish(false);
+      if (--p.lives <= 0) return this.finish();
       Object.assign(p, { hull: 100, shield: p.max, immune: 2 });
     }
   }
@@ -233,13 +226,9 @@ export class Game {
     if (sparks.length > 90) sparks.splice(0, sparks.length - 90);
   }
 
-  entering(o) {
-    return this.entrance > 0 && (o.y < 0.14 || this.trains.length > 0);
-  }
-
   hit(o, amount, splash = true) {
     if (o.hp <= 0 || (o.kind === 4 && this.invaders.some((i) => i.kind === 5))) return;
-    if (o.vanish > 0 || this.entering(o)) return;
+    if (o.vanish > 0) return;
     if (
       o.role !== 'guard' &&
       this.invaders.some(
@@ -374,6 +363,26 @@ export class Game {
     });
   }
 
+  musicAccent(flags) {
+    if (flags & KICK) this.bass = { x: this.p.x, y: this.p.y, age: 0 };
+    if (flags & BUILD && this.buildCooldown <= 0) {
+      this.rise = 1.6;
+      this.buildCooldown = 6;
+      this.charge(2);
+      this.bossCharge = this.invaders.some((o) => o.kind === 4);
+    }
+  }
+
+  pushFromBass(b) {
+    if (!this.bass || b.fromPlayer || b.pushedBy === this.bass) return;
+    const dx = b.x - this.bass.x;
+    const d = Math.hypot(dx * 432, (b.y - this.bass.y) * 768);
+    if (d > this.bass.age * 400) return;
+    b.pushedBy = this.bass;
+    b.vx += Math.sign(dx) * 0.105;
+    b.vy = Math.max(0.2, b.vy * 0.86);
+  }
+
   fire(beat, repeat = false) {
     const p = this.p;
     this.flash = 1;
@@ -418,7 +427,7 @@ export class Game {
       return false;
     }
     for (const o of this.invaders) {
-      if (this.entering(o) || o.vanish > 0 || b.hits?.has(o) || entry(b.x, b.y, dx, dy, o) > 1) continue;
+      if (o.vanish > 0 || b.hits?.has(o) || entry(b.x, b.y, dx, dy, o) > 1) continue;
       b.hits?.add(o);
       if (b.weapon === 'Frost') o.chill = 1.4;
       this.hit(o, b.damage);
@@ -447,10 +456,18 @@ export class Game {
   step(dt, input, beat = 0, clock = null) {
     this.clock = clock;
     if (this.screen !== 'play') return;
-    if (!this.invaders.length && !this.encore) this.clear();
+    if (!this.invaders.length) this.clear();
     if (this.screen !== 'play') return;
+    if (this.echo && (this.echo.delay -= dt) <= 0) {
+      this.blast(this.echo.x, this.echo.y, 2);
+      this.echo = null;
+      if (!this.invaders.length) this.clear();
+    }
     const { p, invaders, bullets, saucer } = this;
     this.elapsed += dt;
+    this.rise = Math.max(0, this.rise - dt);
+    this.buildCooldown = Math.max(0, this.buildCooldown - dt);
+    if (this.bass && (this.bass.age += dt) > 0.24) this.bass = null;
     this.shake = Math.max(0, this.shake - dt);
     this.texts = this.texts.filter((t) => {
       t.y -= dt * 0.055;
@@ -466,6 +483,7 @@ export class Game {
     if (beat) {
       if (this.lastBeat >= 0) this.beatLength = clamp(this.elapsed - this.lastBeat, 0.2, 0.85);
       this.lastBeat = this.elapsed;
+      if (clock && !clock.fallback) this.musicAccent(Number(clock.marks?.[beat - 1] || 0));
       this.beatNo++;
       this.waveBeat++;
       if (this.fever) {
@@ -473,6 +491,7 @@ export class Game {
         this.feverStarted = true;
       } else if (this.elapsed - this.tapTime > this.beatLength * 1.36) this.charge(-0.45);
     }
+    this.magnet = Math.max(0, this.magnet - dt);
     drift(this, dt);
     this.noticeTime -= dt;
     this.perfectTime -= dt;
@@ -482,14 +501,13 @@ export class Game {
       p[k] = Math.max(0, p[k] - dt * rate);
     }
     if (!p.regen) p.shield = Math.min(p.max, p.shield + dt * 10);
-    if (this.echo && (this.echo.delay -= dt) <= 0) {
-      this.blast(this.echo.x, this.echo.y, 2);
-      this.echo = null;
-      return;
-    }
 
     let dir = input.drag == null ? input.dir : clamp((input.drag - p.x) * 20, -1, 1);
-    if (this.mode === 'Autopilot' && invaders.length && !this.refit) {
+    if (
+      this.mode === 'Autopilot' &&
+      invaders.length &&
+      !(this.refit && (input.drag != null || input.dir))
+    ) {
       const rank = (o) => o.y - Math.abs(center(o) - p.x);
       const target =
         invaders.find((o) => o.kind === 5) || invaders.reduce((a, b) => (rank(a) > rank(b) ? a : b));
@@ -513,28 +531,20 @@ export class Game {
           0.44,
           20
         );
-      if (!this.encore) {
-        this.advance();
-        return;
-      }
-    } else {
-      if (this.echoShot > 0 && (this.echoShot -= dt) <= 0) this.fire(this.repeatBeat, true);
-      if (beat) this.fire(beat);
-      if (this.entrance > 0) {
-        if (beat) this.entryWait = 0;
-        if (this.entryWait > 0) this.entryWait -= dt;
-        else this.entrance = Math.max(0, this.entrance - dt);
-        for (const o of invaders) o.y = o.home - 0.53 * (this.entrance / 1.35) ** 2;
-      } else moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
     }
+
+    if (this.echoShot > 0 && (this.echoShot -= dt) <= 0) this.fire(this.repeatBeat, true);
+    if (beat) this.fire(beat);
+    moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
     if (this.screen !== 'play') return;
-    if (!this.encore && !saucer.active && (saucer.timer -= dt) <= 0) {
+    if (!saucer.active && (saucer.timer -= dt) <= 0) {
       Object.assign(saucer, { active: true, x: -0.1, hp: 2, timer: 16 });
     }
     if (saucer.active && (saucer.x += dt * 0.15) > 1) saucer.active = false;
     for (let i = bullets.length - 1; i >= 0; i--) {
-      const b = bullets[i],
-        spent = this.collide(b, dt);
+      const b = bullets[i];
+      this.pushFromBass(b);
+      const spent = this.collide(b, dt);
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (

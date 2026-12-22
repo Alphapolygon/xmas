@@ -227,6 +227,23 @@ export function effects(ctx, g, w, h, reduced) {
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.scale(w / 432, h / 768);
+  if (g.bass) {
+    const { x, y, age } = g.bass;
+    ctx.globalAlpha = (1 - age / 0.24) * (reduced ? 0.28 : 0.78);
+    ctx.strokeStyle = '#55ffe0';
+    ctx.lineWidth = 2;
+    ring(ctx, x * 432, y * 768, reduced ? 92 : age * 400);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (g.rise > 0) {
+    const rise = Math.min(1, g.rise * 3);
+    const color = g.bossCharge || g.invaders.some((o) => o.burst) ? '#ff557d' : '#6defff';
+    ctx.fillStyle = color;
+    ctx.globalAlpha = rise * 0.65;
+    for (const x of [3, 426]) ctx.fillRect(x, 768 * 0.72, 3, -(reduced ? 154 : (1.6 - g.rise) * 214));
+    ctx.globalAlpha = 1;
+  }
   if (g.p.parry > 0) {
     ctx.globalAlpha = g.p.parry / 0.3;
     ctx.strokeStyle = '#7bf4ff';
@@ -286,13 +303,13 @@ export function effects(ctx, g, w, h, reduced) {
     const nearest = Math.max(0, Math.min(2, Math.round((g.p.x - 0.18) / 0.32)));
     options.forEach((o, i) => {
       const x = lanes[i] * 432,
-        top = Math.min(0.745, y) * 768;
+        top = Math.min(0.68, 0.51 + (y - 0.29) * 0.32) * 768;
       const color = ['#63edff', '#ffdc7f', '#dca2ff'][i];
-      ctx.fillStyle = color + (nearest === i ? '22' : '0a');
+      ctx.fillStyle = color + (nearest === i ? '15' : '05');
       ctx.fillRect(x - 57, top, 114, 666 - top);
       ctx.strokeStyle = color;
       ctx.lineWidth = nearest === i ? 2.5 : 1;
-      ctx.fillStyle = nearest === i ? color : '#07152af5';
+      ctx.fillStyle = nearest === i ? color + 'db' : '#07152ad0';
       ctx.beginPath();
       ctx.roundRect(x - 62, top - 23, 124, 46, 12);
       ctx.fill();
@@ -303,9 +320,21 @@ export function effects(ctx, g, w, h, reduced) {
       ctx.font = '12px system-ui';
       ctx.fillText(hints[upgrades.indexOf(o)], x, top + 9);
       ctx.fillStyle = color;
-      ring(ctx, x, y * 768, 5);
-      if (y > 0.785) ctx.fill();
+      if (y * 768 > top + 29) {
+        ring(ctx, x, y * 768, 5);
+        ctx.fill();
+      }
     });
+    // Preserve hostile shot visibility over the refit labels.
+    for (const b of g.bullets)
+      if (!b.fromPlayer) {
+        ctx.fillStyle = b.hex;
+        ring(ctx, b.x * 432, b.y * 768, 5);
+        ctx.fill();
+        ctx.fillStyle = 'white';
+        ring(ctx, b.x * 432, b.y * 768, 2);
+        ctx.fill();
+      }
   }
   ctx.restore();
 }

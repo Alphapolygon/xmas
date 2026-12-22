@@ -1,5 +1,7 @@
 import { BPM, Rhythm, makeGrid } from './rhythm.js';
 
+import { POLAR_MARKS } from './polar-circuit.js';
+
 const DEFAULT = new URL('../audio/polar-circuit.mp3', import.meta.url);
 
 export class Soundtrack {
@@ -46,7 +48,7 @@ export class Soundtrack {
     media.volume = this.settings.music;
     media.onloadedmetadata = () => {
       if (version === this.version && !file && Number.isFinite(media.duration)) {
-        this.rhythm.reset(makeGrid(media.duration));
+        this.rhythm.reset(makeGrid(media.duration), POLAR_MARKS);
       }
     };
     media.onerror = () => {
@@ -69,11 +71,11 @@ export class Soundtrack {
   }
 
   async analyze(file, version) {
-    const complete = (beats) => {
+    const complete = ({ beats = [], marks = '' } = {}) => {
       if (version !== this.version) return;
       this.worker?.terminate();
       this.worker = null;
-      this.rhythm.reset(beats);
+      this.rhythm.reset(beats, marks);
       this.label = beats.length ? this.name : 'Auto fire · ' + this.name;
     };
     if (this.cache.has(file)) return complete(this.cache.get(file));
@@ -83,16 +85,18 @@ export class Soundtrack {
       if (version !== this.version) return;
       const buffer = await this.ctx.decodeAudioData(raw);
       if (version !== this.version) return;
-      const worker = (this.worker = new Worker(new URL('./beat-worker.js', import.meta.url)));
+      const worker = (this.worker = new Worker(new URL('./beat-worker.js', import.meta.url), {
+        type: 'module',
+      }));
       worker.onmessage = ({ data }) => {
         this.cache.set(file, data);
         complete(data);
       };
-      worker.onerror = () => complete([]);
+      worker.onerror = () => complete();
       const samples = buffer.getChannelData(0).slice();
       worker.postMessage({ samples, rate: buffer.sampleRate }, [samples.buffer]);
     } catch {
-      complete([]);
+      complete();
     }
   }
 
@@ -106,7 +110,7 @@ export class Soundtrack {
 
   rewind() {
     this.media.currentTime = 0;
-    this.rhythm.reset(this.rhythm.beats);
+    this.rhythm.reset(this.rhythm.beats, this.rhythm.marks);
   }
 
   play() {

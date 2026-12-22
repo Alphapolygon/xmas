@@ -395,9 +395,7 @@ export function createRenderer(canvas, overlay) {
         o.dirty = false;
       }
       ctx.imageSmoothingEnabled = false;
-      const build = reduced ? 1 : 1 - state.entrance / 1.35;
-      if (build > 0)
-        ctx.drawImage(tiles.get(o), 0, 0, 48, 24 * build, o.x * w, o.y * h, o.w * w, o.h * h * build);
+      ctx.drawImage(tiles.get(o), o.x * w, o.y * h, o.w * w, o.h * h);
       ctx.imageSmoothingEnabled = true;
     }
     for (const arc of state.arcs) {

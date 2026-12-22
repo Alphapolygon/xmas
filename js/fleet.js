@@ -196,7 +196,9 @@ export function moveFleet(g, dt, beat = 0) {
           y = o.y + o.h;
         const vy = o.kind === 1 ? 0.65 : 0.4;
         const aim = o.kind === 2 ? 0 : ((o.target - x) * vy) / Math.max(0.12, p.y - y);
-        const fan = o.role === 'ace' ? 2 : o.kind === 4 ? phase : o.kind === 3 ? 1 : 0;
+        const fan =
+          o.role === 'ace' ? 2 : o.kind === 4 ? phase + (o.burst ? 1 : 0) : o.kind === 3 ? 1 : 0;
+        o.burst = false;
         for (let i = -fan; i <= fan; i++) g.shoot(x, y, { vx: aim + i * 0.16, vy });
       }
     }
@@ -206,7 +208,12 @@ export function moveFleet(g, dt, beat = 0) {
     g.damage(110);
   }
 
-  if (boss && (g.bossTimer -= dt) <= 0 && arm(boss, p.x)) {
+  // Do not cancel an already telegraphed attack when a build begins.
+  if (boss && g.bossCharge && arm(boss, p.x, 1.05)) {
+    boss.burst = true;
+    g.bossCharge = false;
+    g.bossTimer = 2.3;
+  } else if (boss && (g.bossTimer -= dt) <= 0 && arm(boss, p.x)) {
     g.bossTimer = [0, 1.8, 1.32, 0.94][phase];
   }
   // Section accents cue fresh attacks while a timer covers long silent gaps.

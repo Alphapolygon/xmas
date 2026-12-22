@@ -40,11 +40,12 @@ const canvas = $('viewport');
 const draw = createRenderer(canvas, $('gpu'));
 const keys = new Set();
 const input = { drag: null, dir: 0 };
-let dirty = true,
+let pendingSave,
+  dirty = true,
   award = '',
   awardTime = 0,
   page = 'menu',
-  mode = 'Arcade';
+  mode = 'Endless';
 const audio = new Soundtrack(settings, (text) => game.message(text));
 const game = new Game({
   tone: (...args) => audio.tone(...args),
@@ -54,7 +55,14 @@ const game = new Game({
       award = earned.join(' · ');
       awardTime = 3;
     }
-    if (event !== 'perfect' || earned.length) save();
+    // Do not block a wave change with two synchronous storage writes.
+    if (event === 'clear' || event === 'wave') {
+      if (!pendingSave)
+        pendingSave = setTimeout(() => {
+          pendingSave = null;
+          save();
+        }, 250);
+    } else if (event !== 'perfect' || earned.length) save();
   },
 });
 function applySettings() {
@@ -125,10 +133,9 @@ function panel(name) {
       label(
         'hint',
         {
-          Arcade: 'Arcade · 10 waves',
           Endless: 'Endless · Three lives · Escalating waves',
           Daily: today() + ' UTC · Seeded challenge',
-          'Song Run': '10 waves from ' + audio.name,
+          'Song Run': 'Endless · ' + audio.name,
           Survival: 'Survival · One life',
           Autopilot: 'Autopilot · Practice without rewards',
         }[mode]
@@ -178,7 +185,7 @@ function panel(name) {
     label('songHelp', 'Music is fixed during this run. Return to the menu to change it.');
   }
   bind('quit', () => {
-    game.finish(false);
+    game.finish();
     panel('menu');
   });
 }

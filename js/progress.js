@@ -5,7 +5,7 @@ export const medals = [
   ['Unscathed', 'Clear a wave without taking a hit'],
   ['Node breaker', 'Defeat Santa Prime'],
   ['Deep orbit', 'Reach wave 12 in Survival'],
-  ['Polar hero', 'Complete Arcade'],
+  ['Polar hero', 'Clear wave 10 in one run'],
 ];
 
 export const liveries = [
@@ -46,17 +46,21 @@ export function record(profile, event, game) {
     if (game.combo >= 8) award(1);
   }
   if (game.mode === 'Survival' && game.wave >= 12) award(4);
-  if (event === 'clear' || event === 'win') {
+  if (event === 'clear') {
     profile.waves++;
     const ship = ships.find((row) => row[1] === profile.waves);
     if (ship) earned.push(ship[0] + ' unlocked');
     award(0);
     if (!game.hitsTaken) award(2);
     if (game.wave % 5 === 0) award(3);
+    if (game.wave % 10 === 0) {
+      profile.wins++;
+      award(5);
+    }
     const paint = liveries.find((row) => row[2] === profile.waves);
     if (paint) earned.push(paint[0] + ' hull unlocked');
   }
-  if (event === 'win' || event === 'loss') {
+  if (event === 'loss') {
     const result = { score: game.score, wave: game.wave, mode: game.mode, date: game.day };
     profile.scores = [...profile.scores, result].sort((a, b) => b.score - a.score).slice(0, 10);
     if (game.mode === 'Daily' || game.mode === 'Song Run') {
@@ -68,10 +72,6 @@ export function record(profile, event, game) {
         ...profile[key].filter((s) => s.name !== name),
       ].slice(0, 20);
     }
-  }
-  if (event === 'win' && game.mode === 'Arcade') {
-    profile.wins++;
-    award(5);
   }
   return earned;
 }

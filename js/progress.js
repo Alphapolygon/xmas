@@ -1,0 +1,57 @@
+export const medals = [
+  ['First light', 'Clear your first wave'],
+  ['In time', 'Reach a perfect streak of 8'],
+  ['Unscathed', 'Clear a wave without taking a hit'],
+  ['Node breaker', 'Defeat Santa Prime'],
+  ['Deep orbit', 'Reach wave 12 in Survival'],
+  ['Polar hero', 'Complete Arcade'],
+];
+
+export const liveries = [
+  ['Glacier', '#46f6ff', 0],
+  ['Aurora', '#85ff98', 3],
+  ['Solstice', '#ffc45f', 10],
+  ['Nebula', '#ea99ff', 25],
+];
+
+export const newProfile = () => ({
+  best: 0,
+  waves: 0,
+  wins: 0,
+  perfects: 0,
+  streak: 0,
+  deepest: 0,
+  awards: [],
+  paint: 0,
+});
+
+export function record(profile, event, game) {
+  if (game.mode === 'Autopilot') return [];
+  const earned = [];
+  function award(id) {
+    if (profile.awards.includes(id)) return;
+    profile.awards.push(id);
+    earned.push(medals[id][0]);
+  }
+  profile.best = Math.max(profile.best, game.score);
+  profile.deepest = Math.max(profile.deepest, game.wave);
+  if (event === 'perfect') {
+    profile.perfects++;
+    profile.streak = Math.max(profile.streak, game.combo);
+    if (game.combo >= 8) award(1);
+  }
+  if (game.mode === 'Survival' && game.wave >= 12) award(4);
+  if (event === 'clear' || event === 'win') {
+    profile.waves++;
+    award(0);
+    if (!game.hitsTaken) award(2);
+    if (game.wave % 5 === 0) award(3);
+    const paint = liveries.find((row) => row[2] === profile.waves);
+    if (paint) earned.push(paint[0] + ' hull unlocked');
+  }
+  if (event === 'win') {
+    profile.wins++;
+    award(5);
+  }
+  return earned;
+}

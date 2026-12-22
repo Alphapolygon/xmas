@@ -1,16 +1,50 @@
 # Xeno Beat • Polar Circuit
 
-Deploy the contents of this folder to the publishing root of a GitHub Pages repository. Keep index.html beside the audio folder. All asset paths are relative and no build step or external service is required. For local testing, run `python -m http.server 8000` here and open http://localhost:8000.
+A portrait rhythm shooter for desktop and touch screens. The arena always uses a 9:16 frame. Wide windows have space on the sides, and taller phones have space above and below. The simulation, controls and pointer targets use the same arena coordinates on both.
 
-## Music
-Each page load requests audio/polar-circuit.mp3. Launch enables audio. The bundled original instrumental uses a 128 BPM beat grid starting at zero. To ship a different song, replace the MP3 and change the default grid in loadTrack() to findBeats(buf.getChannelData(0),buf.sampleRate) or supply your own array of beat times in seconds.
+## Play locally
 
-Load MP3s accepts one or several local tracks. Next skips or restarts. Default restores Polar Circuit. The game analyzes one custom track at a time in browser memory. Percussive tracks work best. Very long tracks can take time to decode. Custom tracks are never uploaded or saved. Effects have a separate volume control.
+With Node.js 22 installed, run `node preview.js` or `npm start` in the project folder. Open [the local game](http://127.0.0.1:8000). Stop the preview with Ctrl+C. There are no packages to install.
+
+For GitHub Pages, publish `index.html`, `styles.css`, `js/`, `audio/` and `.nojekyll` together. The game uses native ES modules and needs an HTTP server. No build step or external service is required.
 
 ## Flight manual
-Steer with A/D, arrows or drag near the bottom. Music fires the guns. Every fourth beat adds two bolts. Without playable music the gun fires automatically and Space increases its rate. Switch weapons with 1–3 or the weapon button. Pulse fires straight, Rail penetrates cover and enemies, Scatter adds angled bolts. Shift dashes in your last direction. E triggers a nova above you. Tap or click the upper arena to aim one. Nova clears hostile shots and damages nearby enemies. Esc or Menu pauses.
 
-Ornaments aim fast shots, gifts fire straight and reindeer fire fans. Break both green gifts to expose Santa Prime every fifth wave. Arcade lasts ten waves. Survival starts with one life and continues until defeat. Autopilot steers for you and leaves upgrade choices to you.
+| Action | Keyboard | Touch or mouse |
+| --- | --- | --- |
+| Steer | A/D or arrows | Drag in the lower third |
+| Build a streak | Tap Space on the beat | Tap the four-beat meter |
+| Change weapon | 1–5 | Tap the weapon name |
+| Dash | Shift | Dash |
+| Nova | E | Nova or tap the upper arena to aim |
+| Pause | Esc | Pause button |
+| Change music | Esc, then Music | Music note |
 
-## Display
-Canvas2D renders the arena. Balanced and Ultra add an approximate single bounce using a low-resolution distance field and three directional radiance cascades. Fast skips indirect light. WebGPU optionally applies bloom on a second canvas. Reduced motion suppresses this pass and reduces flashes. Fast and Canvas2D are the lightest combination.
+Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms of the beat for bonus points and an extra Pulse shot. Every four consecutive perfect taps increases the score multiplier, up to 5×. Taking damage, skipping a beat or missing the timing breaks the streak. On-beat dashes recharge twice as fast and on-beat novas deal extra damage.
+
+- **Pulse** fires straight and rewards timed taps.
+- **Rail** pierces cover and enemies every other beat.
+- **Scatter** spreads lighter shots across the formation.
+- **Arc** chains to two nearby targets.
+- **Frost** slows the formation and delays the target's next shot.
+
+Arcade lasts ten waves. Survival starts with one life and continues beyond wave ten. Autopilot steers for you and leaves refits to you. Destroy the green nodes before attacking Santa Prime every fifth wave. Watch for a wider attack fan at half health on wave ten.
+
+Choose one of three refits after each wave. Upgrades last for the current run. The pilot log saves achievements, scores, streaks and wave totals for manual runs on this browser. Hull colors unlock after 3, 10 and 25 cleared waves. Autopilot is practice only. Settings and career data use local storage when available.
+
+## Sound and graphics
+
+The bundled MP3 streams through an HTML audio element. The beat grid spans its duration at 155 BPM with a 114 ms offset measured from bass attacks. To replace the track, update the asset and calibrate `BPM` and `OFFSET` in `js/rhythm.js`.
+
+Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and the game retains the timestamps for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
+
+Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lighting every frame. WebGPU adds optional half-resolution bloom over the Canvas2D scene. Choose Fast and Canvas2D to minimize rendering work. Settings also include reduced motion, high contrast and mirrored controls.
+
+## Development
+
+Run `node --test` or `npm test` with Node.js 22. Tests cover clock recovery, full-song playback timing, weapon behavior, boss phases, refits, achievements and seeded Autopilot runs.
+
+- `js/game.js`, `js/fleet.js` and `js/combat.js` run the simulation at 120 Hz.
+- `js/rhythm.js`, `js/audio.js` and `js/beat-worker.js` handle timing and playback.
+- `js/renderer.js` and `js/bloom.js` draw the arena.
+- `js/main.js`, `js/ui.js` and `js/progress.js` handle controls, menus and saved data.

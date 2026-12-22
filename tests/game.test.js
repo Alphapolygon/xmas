@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../js/game.js';
+import { volley, choices, erode, upgrades, weapons } from '../js/combat.js';
+import { arm, moveFleet } from '../js/fleet.js';
+import { newProfile, record } from '../js/progress.js';
+import { PERIOD } from '../js/rhythm.js';
+
+function setup(wave = 1) {
+  let seed = 123;
+  const g = new Game({
+    random: () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
+  });
+  g.start('Arcade');
+  if (wave !== 1) g.deploy(wave);
+  return g;
+}
+
+test('arming a pending attack never resets its countdown', () => {
+  const o = { warn: 0 };
+  assert.ok(arm(o, 0.4));
+  o.warn = 0.01;
+  assert.equal(arm(o, 0.2), false);
+  assert.equal(o.warn, 0.01);
+  assert.equal(o.target, 0.4);
+});
+
+for (const wave of [8, 9, 10, 11, 15]) {
+  test('a lone enemy fires on wave ' + wave, () => {
+    const g = setup(wave);
+    g.invaders.splice(1);
+    let attacks = 0;
+    g.shoot = (x, y, shot) => {
+      if (!shot.hazard) attacks++;
+    };
+    for (let i = 0; i < 120 * 10; i++) moveFleet(g, 1 / 120);
+    assert.ok(attacks >= 5);
+  });
+}
+
+test('boss requires both nodes, enters overdrive and ends Arcade', () => {
+  const g = setup(10);
+  const [boss, a, b] = g.invaders;
+  g.hit(a, 100);
+  g.hit(boss, 100);
+  assert.equal(boss.hp, boss.maxHp);
+  g.hit(b, 100);
+  moveFleet(g, 0.01);
+  assert.equal(g.phase, 2);
+  g.hit(boss, boss.maxHp / 2);
+  moveFleet(g, 0.01);
+  assert.equal(g.phase, 3);
+  g.hit(boss, 100);
+  g.step(0.01, {});
+  assert.equal(g.screen, 'won');
+});
+
+test('Survival continues past ten waves and ends on the first lost life', () => {
+  const g = setup();
+  g.start('Survival');
+  g.deploy(10);
+  g.invaders.length = 0;
+  g.step(0.01, {});
+  assert.equal(g.screen, 'upgrade');
+  g.refit(0);
+  assert.equal(g.wave, 11);
+  g.damage(200);
+  assert.equal(g.screen, 'lost');
+});
+
+test('weapon tradeoffs include half-rate Rail and lighter Scatter', () => {
+  assert.equal(volley('Rail', 1, 1).length, 0);
+  assert.ok(volley('Rail', 2, 1)[0].rail);
+  assert.equal(volley('Pulse', 4, 1).length, 3);
+  assert.equal(volley('Scatter', 4, 1).length, 5);
+  assert.ok(volley('Scatter', 2, 1)[0].damage < 1);
+});
+
+test('perfect taps stack once per beat and breaking timing resets the streak', () => {
+  const g = setup();
+  const r = { fallback: false, distance: 0.01, phase: 0.02 };
+  for (let count = 1; count <= 8; count++) {
+    g.elapsed += PERIOD;
+    g.tap({ ...r, count });
+    g.tap({ ...r, count });
+  }
+  assert.equal(g.combo, 8);
+  assert.equal(g.multiplier, 3);
+  assert.equal(g.bullets.length, 8);
+  g.tap({ ...r, count: 9, distance: 0.16 });
+  assert.equal(g.combo, 0);
+});
+
+test('destructible mask invalidates a cached bunker after impact', () => {
+  const o = setup().bunkers[0];
+  const b = { x: o.x + o.w / 2, y: o.y - 0.02 };
+  assert.ok(erode(o, b, 0, 0.04));
+  assert.ok(o.dirty);
+  assert.equal(erode(o, b, 0, 0.021), false);
+});
+
+test('upgrades stack, cap, and yield three distinct refit choices', () => {
+  const g = setup();
+  for (const [, , apply] of upgrades) apply(g.p);
+  assert.equal(g.p.drones, 1);
+  assert.ok(g.p.damage > 1);
+  for (let i = 0; i < 30; i++) {
+    const offered = choices(g.p, g.random);
+    assert.equal(new Set(offered).size, 3);
+    assert.ok(!offered.some((o) => o[0] === 'Echo'));
+  }
+  g.nova();
+  assert.ok(g.echo);
+  for (let i = 0; i < 70; i++) g.step(1 / 120, { dir: 0 });
+  assert.equal(g.echo, null);
+});
+
+test('achievements unlock once, persist as data, and exclude Autopilot', () => {
+  const profile = newProfile();
+  const g = setup();
+  assert.ok(record(profile, 'clear', g).includes('First light'));
+  assert.deepEqual(record(profile, 'clear', g), []);
+  assert.ok(record(profile, 'clear', g).includes('Aurora hull unlocked'));
+  g.start('Autopilot');
+  const snapshot = JSON.parse(JSON.stringify(profile));
+  record(profile, 'win', g);
+  assert.deepEqual(profile, snapshot);
+});
+
+test('all weapons clear the opening formation under seeded Autopilot', () => {
+  for (const weapon of weapons) {
+    const g = setup();
+    g.start('Autopilot');
+    g.weapon = weapon;
+    let next = 0.114,
+      count = 0;
+    for (let i = 0; i < 120 * 120 && g.screen === 'play'; i++) {
+      let beat = 0;
+      if (i / 120 >= next) {
+        beat = ++count;
+        next += PERIOD;
+      }
+      g.step(1 / 120, { dir: 0 }, beat);
+    }
+    assert.equal(g.screen, 'upgrade', weapon);
+  }
+});

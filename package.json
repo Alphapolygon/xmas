@@ -1,0 +1,9 @@
+{
+  "name": "xeno-beat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node preview.js",
+    "test": "node --test"
+  }
+}

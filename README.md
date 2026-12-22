@@ -25,7 +25,7 @@ Fly in any direction and use Shift or Dash to jump along your last heading. Drag
 Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms of the beat for bonus points and an extra Pulse shot. Every four consecutive perfect taps increases the score multiplier, up to 5×. Taking damage, skipping a beat or missing the timing breaks the streak. On-beat dashes recharge twice as fast and on-beat novas deal extra damage.
 
 - **Pulse** fires straight and rewards timed taps.
-- **Rail** pierces cover and enemies every other beat.
+- **Rail** pierces enemies every other beat.
 - **Scatter** spreads lighter shots across the formation.
 - **Arc** chains to two nearby targets.
 - **Frost** slows the formation and delays the target's next shot.
@@ -40,7 +40,7 @@ Your regular weapons and Nova can destroy ground enemies. Turrets award 200 poin
 
 ## Continuous flight
 
-Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, saucers and existing power-ups carry over. Two destructible shields drift along the flanks, regenerating when they return from above. Three refit lanes show a countdown. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
+Enemies start moving and taking damage immediately on each wave change, even during boss explosions. Both sides' shots, firing cooldowns, bonus gifts and existing power-ups carry over. Three refit lanes show a countdown. Steer into a lane to equip a refit for the rest of the run. If you miss, the closest one applies automatically. Autopilot keeps steering unless you take over during a selection.
 
 Catch gold crystals for points. Colored drops grant Overdrive, Shield, Repair, Multishot, Lightning, Freeze, Star immunity or a Mystery reward. Kills, grazes and timed taps charge **FEVER**. When full, it automatically applies rapid fire and double points for 16 beats. Missing taps gradually drains unspent charge.
 
@@ -48,7 +48,22 @@ Bass kicks send a turquoise shockwave from the ship that slows nearby hostile sh
 
 Red marks on the beat meter predict enemy volleys. Every fourth consecutive perfect tap deflects nearby enemy shots. Adjust **Beat delay** in Settings if the sound and the meter feel out of sync. Increase the delay when audio reaches your ears after the light. During silence or missing beat data enemies fall back to timed attacks.
 
-Look for reindeer scouts, gift carriers and flying Christmas trees. Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies. Every fifth wave brings a sleigh. Destroy both reindeer in green shields to expose the driver. Santa Prime launches wrapped gifts on wave 5. The Frost King fires snowballs on wave 10 and enters Overdrive at half health. Both repeat every ten waves.
+Look for reindeer scouts, gift carriers and flying Christmas trees. Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies.
+
+## Christmas bosses
+
+A boss arrives every five waves. Destroy both green-shielded escorts to expose it. Dashed lines preview the attack before it fires. Frost King and Krampus enter Overdrive at half health.
+
+| Boss        | Attack                                                     |
+| ----------- | ---------------------------------------------------------- |
+| Santa Prime | A fan of gifts aimed at your last position                 |
+| Frost King  | Snowballs weave in opposing directions                     |
+| Nutcracker  | Parallel shots march left and right in alternating volleys |
+| Ginger Snap | Cookies bounce once off either wall                        |
+| Sugar Plum  | Each ring of stars rotates the gaps in the next volley     |
+| Krampus     | Two streams cross in front of your ship                    |
+
+All six appear before the rotation repeats. Endless and Survival share a saved position that advances when a boss arrives, even if it ends your run. Returning pilots with the boss medal start the new rotation at Nutcracker. Daily and Song Run choose their starting boss from the date and beat map respectively.
 
 ## Game modes and records
 
@@ -88,7 +103,7 @@ Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lightin
 
 Run `node --test` or `npm test` with Node.js 22. Tests cover clock recovery, full-song playback timing, weapon behavior, boss phases, refits, achievements and seeded Autopilot runs.
 
-- `js/game.js`, `js/ground.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
+- `js/game.js`, `js/bosses.js`, `js/ground.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
 - `js/rhythm.js`, `js/audio.js` and `js/beat-worker.js` handle timing and playback.
 - `js/renderer.js`, `js/terrain.js`, `js/aircraft.js`, `js/space.js` and `js/bloom.js` draw the arena.
 - `js/routes.js` generates daily and music-based encounters.

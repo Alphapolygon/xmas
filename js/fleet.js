@@ -13,7 +13,7 @@ export const sectors = [
   null,
 ];
 
-export function formation(wave, offset=0) {
+export function formation(wave, offset = 0) {
   const stage = ((wave - 1) % 10) + 1;
   const fleet = [];
   function add(x, y, kind, hp, w, h, phase = 0) {
@@ -35,11 +35,11 @@ export function formation(wave, offset=0) {
   }
   if (stage % 5 === 0) {
     add(0.5, 0.218, 4, 16 + 2 * wave, 0.36, 0.144);
-    const boss=bossAt(wave,offset);
-    Object.assign(fleet[0],{driver:boss.id, boss, salvo:0});
+    const boss = bossAt(wave, offset);
+    Object.assign(fleet[0], { driver: boss.id, pattern: boss, salvo: 0 });
     for (const side of [-1, 1]) {
       add(0.5 + side * 0.165, 0.398, 5, 4 + Math.floor(wave / 5), 0.087, 0.058);
-      Object.assign(fleet.at(-1),{harness:side,escort:boss.escort});
+      Object.assign(fleet.at(-1), { harness: side, escort: boss.escort });
     }
     return fleet;
   }
@@ -173,14 +173,24 @@ export function moveFleet(g, dt, beat = 0) {
   const chained = g.trains.length > 0;
   if (chained) moveTrains(g, dt);
   const boss = invaders.find((o) => o.kind === 4);
-  const phase = !boss ? 0 : invaders.length > 1 ? 1 : boss.hp <= boss.maxHp / 2 && boss.boss.overdrive ? 3 : 2;
+  const phase = !boss
+    ? 0
+    : invaders.length > 1
+      ? 1
+      : boss.hp <= boss.maxHp / 2 && boss.pattern.overdrive
+        ? 3
+        : 2;
   if (g.phase !== phase) {
     g.phase = phase;
-    if (phase > 1) g.message(phase === 3 ? 'OVERDRIVE · '+boss.boss.hint : 'Shields down · Fire!');
+    if (phase > 1) g.message(phase === 3 ? 'OVERDRIVE · ' + boss.pattern.hint : 'Shields down · Fire!');
   }
   const formation = invaders.filter((o) => !o.ramming);
   const chilled = invaders.some((o) => o.chill > 0);
-  const tempo = (0.84 + Math.min(1, wave * 0.049)) * (g.section?.speed ?? 1) * (phase === 3 ? 1.42 : 1)*(boss?.boss.pace??1);
+  const tempo =
+    (0.84 + Math.min(1, wave * 0.049)) *
+    (g.section?.speed ?? 1) *
+    (phase === 3 ? 1.42 : 1) *
+    (boss?.pattern.pace ?? 1);
   g.flightTime += dt * tempo * (chilled ? 0.65 : 1);
   // A pair breaks rank on a downbeat, or on a timer in silence.
   if (!boss && !chained && formation.length > 2) {
@@ -207,10 +217,10 @@ export function moveFleet(g, dt, beat = 0) {
       const lastX = o.x;
       o.x = slot.x + (boss ? 0.22 : 0.111) * Math.sin(t + s * 0.3) + 0.023 * Math.sin(t * 1.83 + s);
       o.y = slot.y + 0.024 * Math.sin(t * 1.51 + s) + 0.015 * (1 - Math.cos(t + s));
-      if(boss){
-        if(boss.driver==='fairy')o.y+=.045*(1-Math.cos(t*2));
-        if(boss.driver==='nutcracker')o.x=slot.x+.21*Math.tanh(2*Math.sin(t));
-        if(boss.driver==='krampus')o.y+=.065*Math.max(0,Math.sin(t*1.6))**3;
+      if (boss) {
+        if (boss.driver === 'fairy') o.y += 0.045 * (1 - Math.cos(t * 2));
+        if (boss.driver === 'nutcracker') o.x = slot.x + 0.21 * Math.tanh(2 * Math.sin(t));
+        if (boss.driver === 'krampus') o.y += 0.065 * Math.max(0, Math.sin(t * 1.6)) ** 3;
       }
       if (o.harness) {
         // The pair bounds in alternating strides ahead of its sleigh.
@@ -228,10 +238,10 @@ export function moveFleet(g, dt, beat = 0) {
       o.bank = Math.max(-1, Math.min(1, ((o.x - lastX) * 3) / dt));
     }
     if (o.warn > 0 && warningReady(g, o, dt)) {
-      if(o.driver){
-        for(const {x,y,...shot} of bossVolley(o,phase))g.shoot(x,y,shot);
+      if (o.driver) {
+        for (const { x, y, ...shot } of bossVolley(o, phase)) g.shoot(x, y, shot);
         o.salvo++;
-        o.burst=false;
+        o.burst = false;
         continue;
       }
       const x = o.x + o.w / 2,
@@ -245,7 +255,7 @@ export function moveFleet(g, dt, beat = 0) {
       const aim = length ? (speed * dx) / length : 0,
         vy = length ? (speed * dy) / length : speed;
       const fan = o.role === 'ace' ? 2 : o.kind === 3 ? 1 : 0;
-      for(let i=-fan;i<=fan;i++)g.shoot(x,y,{vx:aim+i*.16,vy});
+      for (let i = -fan; i <= fan; i++) g.shoot(x, y, { vx: aim + i * 0.16, vy });
     }
   }
   // Do not cancel an already telegraphed attack when a build begins.

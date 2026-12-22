@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../js/game.js';
-import { volley, choices, erode, upgrades, weapons } from '../js/combat.js';
+import { volley, choices, upgrades, weapons } from '../js/combat.js';
 import { arm, moveFleet } from '../js/fleet.js';
 import { newProfile, record } from '../js/progress.js';
 import { PERIOD } from '../js/rhythm.js';
@@ -99,12 +99,17 @@ test('perfect taps stack once per beat and breaking timing resets the streak', (
   assert.equal(g.combo, 0);
 });
 
-test('destructible mask invalidates a cached bunker after impact', () => {
-  const o = setup().bunkers[0];
-  const b = { x: o.x + o.w / 2, y: o.y - 0.02 };
-  assert.ok(erode(o, b, 0, 0.04));
-  assert.ok(o.dirty);
-  assert.equal(erode(o, b, 0, 0.021), false);
+test('shots cross the old shield positions unobstructed', () => {
+  const g = setup();
+  for (const [x, y] of [
+    [0.1, 0.57],
+    [0.9, 0.08],
+  ]) {
+    for (const friendly of [true, false]) {
+      g.shoot(x, y - 0.01, { vx: 0, vy: 1, damage: 1 }, friendly);
+      assert.equal(g.collide(g.bullets.pop(), 0.07), false);
+    }
+  }
 });
 
 test('upgrades stack, cap, and yield three distinct refit choices', () => {

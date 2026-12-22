@@ -301,37 +301,63 @@ function harbor(dense) {
       for (let j = 5; j < w - 6; j += 6) box(x + j, y + 11, 3, 4, '#fbd08a');
     }
   }
-  if(dense)for (const side of [0, 1]) {
+  // Paint headlands into the same scrolling tile as their workshops.
+  // The ragged coast tapers out beyond the sides of the viewport.
+  const rock = seeded('workshop coast'),
+    firTree = fir(0.8);
+  for (const roof of roofs) {
     c.save();
-    if (side) {
-      c.translate(W, 0);
-      c.scale(-1, 1);
+    c.translate((roof.x + 72) / 2, roof.y / 2);
+    if (roof.x > 216) c.scale(-1, 1);
+    for (let i = -89; i <= 89; i++) {
+      const reach = Math.floor(25 - 128 * (i / 90) ** 2 + 5 * Math.sin(i * 0.22) + rock() * 4);
+      if (reach < -100) continue;
+      box(-110, i, 111 + reach, 1, '#153752');
+      box(-110, i - 4, 109 + reach, 1, '#315680');
+      box(-110, i - 8, 107 + reach, 1, '#688cb2');
+      for (let j = -82; j < reach - 5; j += 3) {
+        const ridge = Math.sin(j * 0.29 + i * 0.23) + Math.sin(i * 0.41 - j * 0.13) + rock();
+        box(j, i - 9, 3, 1, ridge > 1.3 ? '#8aaacd' : ridge > 0 ? '#567ba4' : '#3e5e89');
+      }
     }
-    for (let y = side ? 8 : 60; y < 540; ) {
-      const h = 21 + Math.floor(rng() * 26);
-      const n = 1 + Math.floor(rng() * 3);
-      for (let j = 0; j < n; j++)
-        tower(9 + j * 31, y, 21 + Math.floor(rng() * 11), h, 10 + Math.floor(rng() * 34));
-      y += h + 16 + Math.floor(rng() * 25);
-    }
+    for (const [x, y] of [
+      [-60, -59],
+      [-40, -41],
+      [-21, -57],
+      [1, -43],
+      [-47, 36],
+      [-30, 50],
+      [-18, 34],
+    ])
+      c.drawImage(firTree, x - 12, y - 18);
     c.restore();
   }
+  if (dense)
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) {
+        c.translate(W, 0);
+        c.scale(-1, 1);
+      }
+      for (let y = side ? 8 : 60; y < 540; ) {
+        const h = 21 + Math.floor(rng() * 26);
+        const n = 1 + Math.floor(rng() * 3);
+        for (let j = 0; j < n; j++)
+          tower(9 + j * 31, y, 21 + Math.floor(rng() * 11), h, 10 + Math.floor(rng() * 34));
+        y += h + 16 + Math.floor(rng() * 25);
+      }
+      c.restore();
+    }
   // Reinforced roofs share their mount centers with ground combat.
   for (const roof of roofs) {
     const x = (roof.x + 72) / 2,
       y = roof.y / 2;
     // Anchor the roof in a continuous strip of snowy shoreline.
     c.save();
-    c.translate(x,y);
-    if(roof.x>216)c.scale(-1,1);
-    for(let i=-47;i<=52;i++){
-      const reach=Math.floor(Math.sqrt(1-(i/53)**2)*44)-16;
-      box(-110,i,111+reach,1,'#153752');
-      box(-110,i-4,109+reach,1,'#597596');
-      box(-110,i-7,107+reach,1,'#a4c2d5');
-    }
-    tower(-75,-27,31,42,12);
-    tower(-45,-22,30,30,15);
+    c.translate(x, y);
+    if (roof.x > 216) c.scale(-1, 1);
+    tower(-75, -27, 31, 42, 12);
+    tower(-45, -22, 30, 30, 15);
     c.restore();
     tower(x - 18, y - 18, 36, 36, 23);
     box(x - 14, y - 14, 28, 28, '#0e293a');
@@ -409,9 +435,9 @@ export function createTerrain() {
       strip(water, 39, 0.32, mirrored);
       strip(cliffs, 80, 1, mirrored);
       ctx.restore();
-      const {top,pan:structurePan}=g.ground;
-      const buildings=hasPort(sector)?city:village;
-      for(let y=top;y<774;y+=span)ctx.drawImage(buildings,-72+structurePan,y,576,span);
+      const { top, pan: structurePan } = g.ground;
+      const buildings = hasPort(sector) ? city : village;
+      for (let y = top; y < 774; y += span) ctx.drawImage(buildings, -72 + structurePan, y, 576, span);
     }
     if (previous != null && !reduced && t >= changed && t - changed < 0.8) {
       ground(previous);

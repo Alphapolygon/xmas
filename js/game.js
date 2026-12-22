@@ -18,7 +18,7 @@ export class Game {
     this.screen = 'menu';
   }
 
-  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit', bossOffset=0 } = {}) {
+  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit', bossOffset = 0 } = {}) {
     this.day = day;
     this.ship = mode === 'Daily' ? 0 : ship;
     this.track = track;
@@ -27,15 +27,18 @@ export class Game {
     this.rise = this.buildCooldown = 0;
     this.route = mode === 'Song Run' ? songRoute(beats) : [];
     // Daily and song encounters remain reproducible regardless of career history.
-    this.bossOffset=mode==='Daily'||mode==='Song Run'
-      ?Math.floor(seeded(mode==='Daily'?day:this.route.map(s=>s.seed).join('|'))()*bosses.length)
-      :Number.isSafeInteger(bossOffset)&&bossOffset>=0?bossOffset%bosses.length:0;
+    const songSeed = this.route.map((s) => s.seed).join('|');
+    if (mode === 'Daily' || mode === 'Song Run') {
+      const key = mode === 'Daily' ? day : songSeed;
+      this.bossOffset = Math.floor(seeded('boss:' + key)() * bosses.length);
+    } else {
+      this.bossOffset =
+        mode !== 'Autopilot' && Number.isSafeInteger(bossOffset) && bossOffset >= 0
+          ? bossOffset % bosses.length
+          : 0;
+    }
     this.random =
-      mode === 'Daily'
-        ? seeded(day)
-        : mode === 'Song Run'
-          ? seeded(this.route.map((s) => s.seed).join('|'))
-          : this.baseRandom;
+      mode === 'Daily' ? seeded(day) : mode === 'Song Run' ? seeded(songSeed) : this.baseRandom;
     this.level = 1;
     this.meter = this.fever = this.shake = this.magnet = this.encore = 0;
     this.bullets = [];
@@ -111,8 +114,8 @@ export class Game {
     this.bossCharge = false;
     // The overlap timer only attracts dropped crystals. Combat is live from tick one.
     this.magnet = n > 1 ? 0.42 : 0;
-    this.invaders = formation(n,this.bossOffset);
-    this.boss=this.invaders[0].boss;
+    this.invaders = formation(n, this.bossOffset);
+    this.boss = this.invaders[0].pattern;
     if (this.section || this.mode === 'Daily')
       this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
     this.trains = isConvoy(this) ? linkFleet(this) : [];
@@ -123,9 +126,13 @@ export class Game {
       'W' +
         n +
         ' · ' +
-        (this.trains.length ? 'Serpent convoy · Break the chain' : this.boss?this.boss.name+' · Break both green shields':sectors[this.stage - 1])
+        (this.trains.length
+          ? 'Serpent convoy · Break the chain'
+          : this.boss
+            ? this.boss.name + ' · Break both green shields'
+            : sectors[this.stage - 1])
     );
-    if(this.boss)this.noticeTime=4.5;
+    if (this.boss) this.noticeTime = 4.5;
     this.progress('wave', this);
   }
 
@@ -376,7 +383,7 @@ export class Game {
       rad: 0.21,
       intensity: 0.8,
       hits: shot.rail ? new Set() : null,
-      bounces: friendly ? this.p.bounces : shot.bounces??0,
+      bounces: friendly ? this.p.bounces : (shot.bounces ?? 0),
     });
   }
 
@@ -430,8 +437,8 @@ export class Game {
     }
   }
 
-  collide(b, dt,sway=0) {
-    const dx = b.vx * dt+sway,
+  collide(b, dt, sway = 0) {
+    const dx = b.vx * dt + sway,
       dy = b.vy * dt;
     const { p, saucer } = this;
     if (!b.fromPlayer) {
@@ -587,10 +594,10 @@ export class Game {
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       this.pushFromBass(b);
-      const sway=b.sway?swayOffset(b,b.age+dt)-swayOffset(b,b.age):0;
-      if(b.sway)b.age+=dt;
-      const spent = this.collide(b, dt,sway);
-      b.x += b.vx * dt+sway;
+      const sway = b.sway ? swayOffset(b, b.age + dt) - swayOffset(b, b.age) : 0;
+      if (b.sway) b.age += dt;
+      const spent = this.collide(b, dt, sway);
+      b.x += b.vx * dt + sway;
       b.y += b.vy * dt;
       if (
         !spent &&

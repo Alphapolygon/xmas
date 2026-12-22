@@ -34,8 +34,8 @@ export const newProfile = () => ({
 export function record(profile, event, game) {
   if (game.mode === 'Autopilot') return [];
   const earned = [];
-  if(event==='wave'&&game.boss&&(game.mode==='Endless'||game.mode==='Survival')){
-    profile.nextBoss=(game.bossOffset+game.wave/5)%bosses.length;
+  if (event === 'wave' && game.boss && (game.mode === 'Endless' || game.mode === 'Survival')) {
+    profile.nextBoss = (game.bossOffset + game.wave / 5) % bosses.length;
   }
   function award(id) {
     if (profile.awards.includes(id)) return;

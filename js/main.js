@@ -92,7 +92,12 @@ function start() {
     return;
   }
   audio.repeatOne = mode === 'Song Run';
-  game.start(mode, { bossOffset:mode==='Autopilot'?0:profile.nextBoss??(profile.wins?2:0), ship: profile.ship, beats: audio.rhythm.beats, track: audio.name });
+  game.start(mode, {
+    bossOffset: profile.nextBoss ?? (profile.awards.includes(3) ? 2 : 0),
+    ship: profile.ship,
+    beats: audio.rhythm.beats,
+    track: audio.name,
+  });
   audio.rewind();
   resume();
 }

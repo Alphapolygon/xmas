@@ -217,7 +217,15 @@ test('a destroyed tank stops moving, cancels its attack and stays down across a 
   assert.equal(g.tanks[0].hp, 3);
 });
 
-for(const [wave,driver,count] of [[5,'santa',3],[10,'frost',3],[15,'nutcracker',3],[20,'ginger',3],[25,'fairy',8],[30,'krampus',4],[35,'santa',3]]){
+for (const [wave, driver, count] of [
+  [5, 'santa', 3],
+  [10, 'frost', 3],
+  [15, 'nutcracker', 3],
+  [20, 'ginger', 3],
+  [25, 'fairy', 8],
+  [30, 'krampus', 4],
+  [35, 'santa', 3],
+]) {
   test('wave ' + wave + ' has the correct boss, shield escorts and projectiles', () => {
     const g = flight();
     g.deploy(wave);
@@ -234,7 +242,7 @@ for(const [wave,driver,count] of [[5,'santa',3],[10,'frost',3],[15,'nutcracker',
     g.hit(b, 100);
     g.hit(boss, boss.maxHp / 2);
     g.step(dt, {});
-    assert.equal(g.phase, driver === 'frost'||driver==='krampus' ? 3 : 2);
+    assert.equal(g.phase, driver === 'frost' || driver === 'krampus' ? 3 : 2);
     g.hit(boss, 100);
     g.step(dt, {});
     assert.equal(g.wave, wave + 1);

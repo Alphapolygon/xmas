@@ -145,7 +145,7 @@ function build(rows, ink) {
 
 // Paint at sprite resolution, then reuse the boss and its shadow.
 function bossSprite(driver) {
-  const ice=driver==='frost';
+  const ice = driver === 'frost';
   const img = document.createElement('canvas');
   img.width = 86;
   img.height = 58;
@@ -209,122 +209,200 @@ function bossSprite(driver) {
     );
   }
   // Mirrored features share the same centerline as the hit box.
-  function pair(draw){
-    c.save();draw();c.translate(86,0);c.scale(-1,1);draw();c.restore();
+  function pair(draw) {
+    c.save();
+    draw();
+    c.translate(86, 0);
+    c.scale(-1, 1);
+    draw();
+    c.restore();
   }
-  function star(x,y,r){
-    shape(highlight,x,y-r,x+2,y-2,x+r,y,x+2,y+2,x,y+r,x-2,y+2,x-r,y,x-2,y-2);
+  function star(x, y, r) {
+    shape(
+      highlight,
+      x,
+      y - r,
+      x + 2,
+      y - 2,
+      x + r,
+      y,
+      x + 2,
+      y + 2,
+      x,
+      y + r,
+      x - 2,
+      y + 2,
+      x - r,
+      y,
+      x - 2,
+      y - 2
+    );
   }
 
-  if(driver==='nutcracker'){
+  if (driver === 'nutcracker') {
     // Toy soldier with a tall shako, epaulettes and brass field guns.
-    const blue='#1b3870';
-    pair(()=>{
-      shape(red,43,32,14,30,7,36,13,51,43,55);
-      box(9,30,19,6,ink);box(10,31,17,3,gold);
-      for(let x=11;x<25;x+=4)box(x,34,2,6,'#ef9b36');
-      oval(12,46,10,9,ink);oval(12,46,9,8,'#b06028');
-      oval(12,46,8,7,gold);oval(12,46,6,5,blue);oval(12,47,4,4,ink);
-      box(9,40,6,1,white);
-      box(22,20,7,14,shade);box(21,19,6,11,white);
+    const blue = '#1b3870';
+    pair(() => {
+      shape(red, 43, 32, 14, 30, 7, 36, 13, 51, 43, 55);
+      box(9, 30, 19, 6, ink);
+      box(10, 31, 17, 3, gold);
+      for (let x = 11; x < 25; x += 4) box(x, 34, 2, 6, '#ef9b36');
+      oval(12, 46, 10, 9, ink);
+      oval(12, 46, 9, 8, '#b06028');
+      oval(12, 46, 8, 7, gold);
+      oval(12, 46, 6, 5, blue);
+      oval(12, 47, 4, 4, ink);
+      box(9, 40, 6, 1, white);
+      box(22, 20, 7, 14, shade);
+      box(21, 19, 6, 11, white);
     });
-    box(28,16,30,22,ink);box(29,17,28,18,'#ffb476');
-    box(29,35,28,16,blue);
-    box(27,3,32,17,ink);box(29,4,28,13,blue);
-    box(30,5,25,3,red);box(27,15,32,3,gold);
-    box(24,18,38,3,ink);
-    star(43,10,7);
-    pair(()=>{
-      line(ink,2,31,22,39,24);
-      box(34,24,3,4,ink);box(35,24,1,1,white);
-      oval(31,29,2,2,'#ee5262');
-      shape(ink,43,30,36,29,31,32,25,30,30,36,36,36,43,33);
-      for(let y=42;y<=49;y+=5){box(23,y,17,2,gold);box(23,y-1,3,4,white);}
+    box(28, 16, 30, 22, ink);
+    box(29, 17, 28, 18, '#ffb476');
+    box(29, 35, 28, 16, blue);
+    box(27, 3, 32, 17, ink);
+    box(29, 4, 28, 13, blue);
+    box(30, 5, 25, 3, red);
+    box(27, 15, 32, 3, gold);
+    box(24, 18, 38, 3, ink);
+    star(43, 10, 7);
+    pair(() => {
+      line(ink, 2, 31, 22, 39, 24);
+      box(34, 24, 3, 4, ink);
+      box(35, 24, 1, 1, white);
+      oval(31, 29, 2, 2, '#ee5262');
+      shape(ink, 43, 30, 36, 29, 31, 32, 25, 30, 30, 36, 36, 36, 43, 33);
+      for (let y = 42; y <= 49; y += 5) {
+        box(23, y, 17, 2, gold);
+        box(23, y - 1, 3, 4, white);
+      }
     });
-    box(40,23,6,9,'#b04134');box(40,23,4,7,'#ff8853');
-    box(34,34,18,7,ink);
-    for(let i=35;i<=50;i+=3)box(i,35,2,4,white);
-    box(39,44,8,12,gold);box(41,46,4,8,red);
+    box(40, 23, 6, 9, '#b04134');
+    box(40, 23, 4, 7, '#ff8853');
+    box(34, 34, 18, 7, ink);
+    for (let i = 35; i <= 50; i += 3) box(i, 35, 2, 4, white);
+    box(39, 44, 8, 12, gold);
+    box(41, 46, 4, 8, red);
     return img;
   }
 
-  if(driver==='ginger'){
+  if (driver === 'ginger') {
     // A gingerbread baker popping out of a frosted candy cottage.
-    const biscuit='#c86a27',cream='#fff2ca';
-    pair(()=>{
-      line(ink,8,9,44,9,19,6,16,3,19);
-      line(cream,6,9,44,9,19,6,16,3,19);
-      for(let y=20;y<40;y+=6)line(red,3,6,y+2,12,y-1);
-      shape('#854029',9,32,23,23,43,28,43,54,10,54);
-      box(12,38,13,13,ink);box(13,39,11,11,'#ffbc38');
-      box(17,39,2,11,'#854029');box(13,43,11,2,'#854029');
-      shape(biscuit,5,36,21,18,42,30,42,36);
-      line(cream,4,5,35,21,19,36,30);
-      for(let i=0;i<4;i++)oval(9+i*5,35,3,2,i%2?red:green);
+    const biscuit = '#c86a27',
+      cream = '#fff2ca';
+    pair(() => {
+      line(ink, 8, 9, 44, 9, 19, 6, 16, 3, 19);
+      line(cream, 6, 9, 44, 9, 19, 6, 16, 3, 19);
+      for (let y = 20; y < 40; y += 6) line(red, 3, 6, y + 2, 12, y - 1);
+      shape('#854029', 9, 32, 23, 23, 43, 28, 43, 54, 10, 54);
+      box(12, 38, 13, 13, ink);
+      box(13, 39, 11, 11, '#ffbc38');
+      box(17, 39, 2, 11, '#854029');
+      box(13, 43, 11, 2, '#854029');
+      shape(biscuit, 5, 36, 21, 18, 42, 30, 42, 36);
+      line(cream, 4, 5, 35, 21, 19, 36, 30);
+      for (let i = 0; i < 4; i++) oval(9 + i * 5, 35, 3, 2, i % 2 ? red : green);
     });
-    oval(43,41,17,14,ink);oval(43,41,16,13,biscuit);
-    oval(43,20,20,19,ink);oval(43,20,19,18,biscuit);
-    oval(43,18,17,15,'#ed9847');
-    line(cream,3,28,14,32,9,37,12,43,7,48,12,53,9,58,14);
-    pair(()=>{
-      oval(36,18,3,4,ink);box(35,16,2,2,white);
-      oval(31,24,3,2,red);
+    oval(43, 41, 17, 14, ink);
+    oval(43, 41, 16, 13, biscuit);
+    oval(43, 20, 20, 19, ink);
+    oval(43, 20, 19, 18, biscuit);
+    oval(43, 18, 17, 15, '#ed9847');
+    line(cream, 3, 28, 14, 32, 9, 37, 12, 43, 7, 48, 12, 53, 9, 58, 14);
+    pair(() => {
+      oval(36, 18, 3, 4, ink);
+      box(35, 16, 2, 2, white);
+      oval(31, 24, 3, 2, red);
     });
-    line(cream,3,35,25,40,29,46,29,51,25);
-    shape(red,43,37,33,33,33,42,43,39,53,42,53,33);
-    oval(43,38,3,3,gold);
-    for(let y=45;y<53;y+=6)oval(43,y,2,2,green);
+    line(cream, 3, 35, 25, 40, 29, 46, 29, 51, 25);
+    shape(red, 43, 37, 33, 33, 33, 42, 43, 39, 53, 42, 53, 33);
+    oval(43, 38, 3, 3, gold);
+    for (let y = 45; y < 53; y += 6) oval(43, y, 2, 2, green);
     return img;
   }
 
-  if(driver==='fairy'){
+  if (driver === 'fairy') {
     // Stained-glass wings, a berry crown and a crystal skirt.
-    const violet='#793abe',rose='#ff79be';
-    pair(()=>{
-      shape(violet,38,30,24,10,3,4,5,20,14,31,32,36);
-      shape('#62e7f6',32,29,20,15,7,10,12,23,23,30);
-      shape(rose,38,31,19,28,6,38,9,48,25,45);
-      line(white,1.5,6,8,15,23,33,31,13,42);
-      star(16,19,4);star(18,37,4);
-      oval(32,23,7,10,ink);oval(32,23,6,9,'#d33682');
+    const violet = '#793abe',
+      rose = '#ff79be';
+    pair(() => {
+      shape(violet, 38, 30, 24, 10, 3, 4, 5, 20, 14, 31, 32, 36);
+      shape('#62e7f6', 32, 29, 20, 15, 7, 10, 12, 23, 23, 30);
+      shape(rose, 38, 31, 19, 28, 6, 38, 9, 48, 25, 45);
+      line(white, 1.5, 6, 8, 15, 23, 33, 31, 13, 42);
+      star(16, 19, 4);
+      star(18, 37, 4);
+      oval(32, 23, 7, 10, ink);
+      oval(32, 23, 6, 9, '#d33682');
     });
-    shape(violet,36,26,50,26,48,35,64,47,55,47,54,53,43,50,33,54,30,47,22,47,38,35);
-    shape(rose,43,32,54,47,43,45,33,48);
-    oval(43,19,13,12,ink);oval(43,19,12,11,'#ffbb94');
-    pair(()=>{
-      oval(36,12,7,5,rose);oval(39,10,5,4,'#ffb6db');
-      box(37,18,3,4,ink);box(34,23,4,2,'#ef728c');
-      line(highlight,3,37,30,25,35,19,31);
+    shape(
+      violet,
+      36,
+      26,
+      50,
+      26,
+      48,
+      35,
+      64,
+      47,
+      55,
+      47,
+      54,
+      53,
+      43,
+      50,
+      33,
+      54,
+      30,
+      47,
+      22,
+      47,
+      38,
+      35
+    );
+    shape(rose, 43, 32, 54, 47, 43, 45, 33, 48);
+    oval(43, 19, 13, 12, ink);
+    oval(43, 19, 12, 11, '#ffbb94');
+    pair(() => {
+      oval(36, 12, 7, 5, rose);
+      oval(39, 10, 5, 4, '#ffb6db');
+      box(37, 18, 3, 4, ink);
+      box(34, 23, 4, 2, '#ef728c');
+      line(highlight, 3, 37, 30, 25, 35, 19, 31);
     });
-    shape(gold,34,4,40,8,43,1,47,8,53,4,50,12,36,12);
-    oval(43,9,2,3,violet);box(41,25,4,1,red);
-    star(43,33,6);star(43,50,6);
+    shape(gold, 34, 4, 40, 8, 43, 1, 47, 8, 53, 4, 50, 12, 36, 12);
+    oval(43, 9, 2, 3, violet);
+    box(41, 25, 4, 1, red);
+    star(43, 33, 6);
+    star(43, 50, 6);
     return img;
   }
 
-  if(driver==='krampus'){
+  if (driver === 'krampus') {
     // Curled horns, chains and a pair of clanging bells.
-    const fur='#462557',ember='#ff6c30';
-    pair(()=>{
-      shape(fur,43,20,20,10,28,25,14,19,23,37,15,38,32,50,43,55);
-      shape('#ad6438',29,23,17,23,8,18,4,8,8,1,10,10,17,14,30,13);
-      line('#ffcd75',3,6,5,10,14,19,18,29,16);
-      for(let x=13;x<26;x+=5)line(ink,2,x,14,x-2,21);
-      line(gold,2,26,31,11,40);
-      shape(gold,5,48,7,40,13,37,18,41,19,47,23,51,2,51);
-      box(9,52,6,3,'#e59236');box(9,41,3,6,white);
+    const fur = '#462557',
+      ember = '#ff6c30';
+    pair(() => {
+      shape(fur, 43, 20, 20, 10, 28, 25, 14, 19, 23, 37, 15, 38, 32, 50, 43, 55);
+      shape('#ad6438', 29, 23, 17, 23, 8, 18, 4, 8, 8, 1, 10, 10, 17, 14, 30, 13);
+      line('#ffcd75', 3, 6, 5, 10, 14, 19, 18, 29, 16);
+      for (let x = 13; x < 26; x += 5) line(ink, 2, x, 14, x - 2, 21);
+      line(gold, 2, 26, 31, 11, 40);
+      shape(gold, 5, 48, 7, 40, 13, 37, 18, 41, 19, 47, 23, 51, 2, 51);
+      box(9, 52, 6, 3, '#e59236');
+      box(9, 41, 3, 6, white);
     });
-    shape('#831c46',25,20,43,11,61,20,55,36,43,47,30,36);
-    pair(()=>{
-      shape(ink,25,20,40,26,37,32,31,29);
-      line(highlight,3,32,26,38,28);
-      line(ember,2,27,17,36,17,41,21);
-      shape(white,30,33,35,34,34,42);
+    shape('#831c46', 25, 20, 43, 11, 61, 20, 55, 36, 43, 47, 30, 36);
+    pair(() => {
+      shape(ink, 25, 20, 40, 26, 37, 32, 31, 29);
+      line(highlight, 3, 32, 26, 38, 28);
+      line(ember, 2, 27, 17, 36, 17, 41, 21);
+      shape(white, 30, 33, 35, 34, 34, 42);
     });
-    oval(43,32,5,3,ink);box(40,30,6,2,ember);
-    line(ink,4,34,38,43,42,52,38);
-    shape(red,40,39,47,39,47,47,43,51,40,48);
-    star(43,12,5);
+    oval(43, 32, 5, 3, ink);
+    box(40, 30, 6, 2, ember);
+    line(ink, 4, 34, 38, 43, 42, 52, 38);
+    shape(red, 40, 39, 47, 39, 47, 47, 43, 51, 40, 48);
+    star(43, 12, 5);
     return img;
   }
 

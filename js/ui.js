@@ -207,7 +207,7 @@ export function hud(g, audio, award) {
       'phase',
       boss.burst || g.bossCharge
         ? 'Surge · dodge'
-        : [g.boss.name,'Shielded','Exposed','Overdrive'][g.phase]
+        : [g.boss.name, 'Shielded', 'Exposed', 'Overdrive'][g.phase]
     );
     $('health').max = boss.maxHp;
     $('health').value = boss.hp;
@@ -219,7 +219,7 @@ export function hud(g, audio, award) {
       ? g.trains.length
         ? 'SERPENT CONVOY  ·  STEER TO CHOOSE'
         : 'W' + g.wave + '  ·  STEER TO CHOOSE'
-      : award || (g.noticeTime > 0 ? g.notice : boss?g.boss.name+' · '+g.boss.hint:'')
+      : award || (g.noticeTime > 0 ? g.notice : boss ? g.boss.name + ' · ' + g.boss.hint : '')
   );
   label(
     'buffs',

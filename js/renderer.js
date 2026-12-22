@@ -1,7 +1,7 @@
 import { createTerrain } from './terrain.js';
 import { createAircraft } from './aircraft.js';
 import { batteries, badges, roles, effects } from './space.js';
-import { bossVolley,swayOffset } from './bosses.js';
+import { bossVolley, swayOffset } from './bosses.js';
 import { createBloom } from './bloom.js';
 
 export function createRenderer(canvas, overlay) {
@@ -137,10 +137,7 @@ export function createRenderer(canvas, overlay) {
             }
             const prev = parent ? (((y >> 1) * parent.w + (x >> 1)) * parent.r + j * 2) * 3 : 0;
             for (let c = 0; c < 3; c++) {
-              if (found >= 0)
-                data[a + c] =
-                  (src[found * 4 + c] * (c === 1 ? 0.5 : 1)) /
-                  (1 + t * 0.09);
+              if (found >= 0) data[a + c] = (src[found * 4 + c] * (c === 1 ? 0.5 : 1)) / (1 + t * 0.09);
               else
                 data[a + c] = parent?.data
                   ? (parent.data[prev + c] + parent.data[prev + c + 3]) * 0.5
@@ -197,24 +194,24 @@ export function createRenderer(canvas, overlay) {
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 7]);
       ctx.beginPath();
-      if(o.driver){
+      if (o.driver) {
         // Preview the real paths including the snow drift and cookie ricochet.
-        ctx.globalAlpha=contrast?1:.74;
-        for(const shot of bossVolley(o,state.phase)){
-          ctx.moveTo(shot.x*w,shot.y*h);
-          for(let t=.04;t<=(o.driver==='fairy'?.55:1.04);t+=.04){
-            let u=shot.x+t*shot.vx+swayOffset(shot,t);
-            if(shot.bounces)u=1-Math.abs(1-Math.abs(u));
-            ctx.lineTo(u*w,(shot.y+t*shot.vy)*h);
+        ctx.globalAlpha = contrast ? 1 : 0.74;
+        for (const shot of bossVolley(o, state.phase)) {
+          ctx.moveTo(shot.x * w, shot.y * h);
+          for (let t = 0.04; t <= (o.driver === 'fairy' ? 0.55 : 1.04); t += 0.04) {
+            let u = shot.x + t * shot.vx + swayOffset(shot, t);
+            if (shot.bounces) u = 1 - Math.abs(1 - Math.abs(u));
+            ctx.lineTo(u * w, (shot.y + t * shot.vy) * h);
           }
         }
-      }else{
+      } else {
         ctx.moveTo(x, (o.y + o.h) * h);
         ctx.lineTo(k === 2 ? x : o.target * w, (o.targetY ?? p.y) * h);
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.globalAlpha=1;
+      ctx.globalAlpha = 1;
     }
     ctx.translate(x, y);
     aircraft.fighter(ctx, o, contrast ? 'white' : o.chill ? '#75faff' : c, w, h, reduced);
@@ -473,24 +470,49 @@ export function createRenderer(canvas, overlay) {
         ctx.fillRect(bx - 6 * dpr, by - 2 * dpr, 12 * dpr, 2 * dpr);
         for (const side of [-1, 1])
           ctx.fillRect(bx + (side * 3 - 1.5) * dpr, by - 8 * dpr, 3 * dpr, 2 * dpr);
-      } else if(b.driver && b.driver!=='frost'){
-        ctx.save();ctx.translate(bx,by);ctx.scale(dpr,dpr);
-        ctx.strokeStyle='#ff2554';ctx.lineWidth=2;
-        if(b.driver==='ginger'){
-          ctx.fillStyle='#ffbf5b';ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill();ctx.stroke();
-          ctx.fillStyle='#743044';for(const [x,y] of [[-3,-2],[1,-3],[0,1]])ctx.fillRect(x,y,2,2);
-        }else if(b.driver==='fairy'){
-          ctx.fillStyle='#fff3c9';ctx.beginPath();
-          for(let j=0;j<10;j++){
-            const angle=j*Math.PI/5-Math.PI/2,r=j%2?3.7:7;
-            ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+      } else if (b.driver && b.driver !== 'frost') {
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(dpr, dpr);
+        ctx.strokeStyle = '#ff2554';
+        ctx.lineWidth = 2;
+        if (b.driver === 'ginger') {
+          ctx.fillStyle = '#ffbf5b';
+          ctx.beginPath();
+          ctx.arc(0, 0, 6, 0, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#743044';
+          for (const [x, y] of [
+            [-3, -2],
+            [1, -3],
+            [0, 1],
+          ])
+            ctx.fillRect(x, y, 2, 2);
+        } else if (b.driver === 'fairy') {
+          ctx.fillStyle = '#fff3c9';
+          ctx.beginPath();
+          for (let j = 0; j < 10; j++) {
+            const angle = (j * Math.PI) / 5 - Math.PI / 2,
+              r = j % 2 ? 3.7 : 7;
+            ctx.lineTo(r * Math.cos(angle), r * Math.sin(angle));
           }
-          ctx.closePath();ctx.stroke();ctx.fill();
-        }else{
-          ctx.rotate(Math.atan2(b.vy*h,b.vx*w));
-          ctx.fillStyle=b.driver==='nutcracker'?'#ffde64':'#ff6238';
-          ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(-4,-5);ctx.lineTo(-7,0);ctx.lineTo(-4,5);ctx.closePath();
-          ctx.fill();ctx.stroke();ctx.fillStyle='white';ctx.fillRect(-3,-1,6,2);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.fill();
+        } else {
+          ctx.rotate(Math.atan2(b.vy * h, b.vx * w));
+          ctx.fillStyle = b.driver === 'nutcracker' ? '#ffde64' : '#ff6238';
+          ctx.beginPath();
+          ctx.moveTo(8, 0);
+          ctx.lineTo(-4, -5);
+          ctx.lineTo(-7, 0);
+          ctx.lineTo(-4, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'white';
+          ctx.fillRect(-3, -1, 6, 2);
         }
         ctx.restore();
       } else if (b.driver === 'frost') {

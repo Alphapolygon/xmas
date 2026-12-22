@@ -79,18 +79,14 @@ test('aim stays locked to the warning even after the player crosses the attacker
   assert.ok(Math.abs(Math.hypot((b.vx * 9) / 16, b.vy) - 0.65) < 1e-6);
 });
 
-test('cover moves continuously through deployment and repairs on the next pass', () => {
-  const g = flight(),
-    shield = g.bunkers[0];
-  const y = shield.y;
-  shield.cells.fill(0);
-  g.step(dt, {});
-  g.clear();
-  assert.equal(g.bunkers[0], shield);
-  assert.ok(shield.y > y && !shield.cells.some(Boolean));
-  shield.y = 1;
-  g.step(dt, {});
-  assert.ok(shield.y < 0 && shield.cells.some(Boolean));
+test('no drifting shields reappear on new waves', () => {
+  const g = flight();
+  for (let n = 1; n < 22; n++) {
+    g.deploy(n);
+    g.step(dt, {});
+    assert.equal(g.bunkers, undefined);
+    assert.ok(g.defenses.every((o) => o.ground));
+  }
 });
 
 test('a diagonal drag keeps its heading as the ship arrives and dashes', () => {

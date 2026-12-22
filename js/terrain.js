@@ -1,4 +1,5 @@
-import { span, roofs, bridgeAngle, hasPort } from './ground.js';
+import { createLandmarks } from './landmarks.js';
+import { span, roofs, bridgeAngle, environment } from './ground.js';
 import { seeded } from './routes.js';
 import { clamp } from './combat.js';
 
@@ -256,7 +257,7 @@ function causeway() {
 
 // The towers lean away from the flight corridor so both banks show
 // their illuminated inner walls. Their roofs pass faster than the cliffs.
-function harbor(dense) {
+function harbor() {
   const tile = surface(W, H),
     c = tile.getContext('2d'),
     rng = seeded('night port');
@@ -332,22 +333,8 @@ function harbor(dense) {
       c.drawImage(firTree, x - 12, y - 18);
     c.restore();
   }
-  if (dense)
-    for (const side of [0, 1]) {
-      c.save();
-      if (side) {
-        c.translate(W, 0);
-        c.scale(-1, 1);
-      }
-      for (let y = side ? 8 : 60; y < 540; ) {
-        const h = 21 + Math.floor(rng() * 26);
-        const n = 1 + Math.floor(rng() * 3);
-        for (let j = 0; j < n; j++)
-          tower(9 + j * 31, y, 21 + Math.floor(rng() * 11), h, 10 + Math.floor(rng() * 34));
-        y += h + 16 + Math.floor(rng() * 25);
-      }
-      c.restore();
-    }
+  hamlet(c, true);
+  hamlet(c, false);
   // Reinforced roofs share their mount centers with ground combat.
   for (const roof of roofs) {
     const x = (roof.x + 72) / 2,
@@ -363,6 +350,147 @@ function harbor(dense) {
     box(x - 14, y - 14, 28, 28, '#0e293a');
     box(x - 13, y - 13, 26, 26, '#347369');
     box(x - 8, y - 8, 16, 16, '#071d36');
+  }
+  return tile;
+}
+
+// Low on the opposite bank, warm window light and long shadows make
+// the village readable even while the taller gun roofs scroll past.
+function hamlet(c, right) {
+  c.save();
+  c.translate(right ? W - 65 : 65, right ? 205 : 427);
+  const d = right ? 1 : -1;
+  const rng = seeded('advent village' + d);
+  function rect(x, y, w, h, color) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+  function halo(x, y, r) {
+    const glow = c.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, '#ffb74c72');
+    glow.addColorStop(1, '#ff863600');
+    rect(x - r, y - r, r * 2, r * 2, glow);
+  }
+  // An uneven, snow-covered spit of land extends out of the bank.
+  for (let y = -66; y < 65; y++) {
+    const length = Math.floor(110 - 95 * (y / 66) ** 2 + Math.sin(y * 0.34) * 3 + rng() * 4);
+    const x = right ? 66 - length : -66;
+    rect(x, y + 7, length, 1, '#113a58');
+    rect(x + d, y + 4, length, 1, '#377996');
+    rect(x + d * 2, y, length, 1, '#98c9e6');
+    rect(x + d * 4, y, length, 1, '#627fac');
+    for (let i = 8; i < length - 8; i += 3) {
+      if (rng() < 0.45) rect(x + i, y, 3, 1, rng() < 0.5 ? '#84a4c5' : '#506997');
+    }
+  }
+  const pine = fir(0.79);
+  for (let i = 0; i < 17; i++)
+    c.drawImage(pine, Math.round((rng() * 58 - 19) * d) - 12, Math.round(rng() * 33) - 66);
+  const night = '#17203f',
+    light = '#ffd27c';
+  function roof(x, y, r, h, red) {
+    for (let j = 0; j < h; j++) {
+      const a = Math.round(((j + 1) * r) / h);
+      rect(x - a, y - h + j, 2 * a + 1, 1, red ? '#c44959' : '#296391');
+      rect(x, y - h + j, a + 1, 1, red ? '#72213e' : '#143156');
+      rect(x - a, y - h + j, Math.min(3, a + 1), 1, '#ceecff');
+    }
+    rect(x - r, y, r * 2 + 1, 4, night);
+    rect(x - r, y, r * 2 + 1, 2, '#bce3f6');
+    for (let k = -r; k < r; k += 6) rect(x + k, y, 2, 2 + Math.floor(rng() * 4), '#9ccde3');
+  }
+  function home(x, y) {
+    rect(x - 7, y + 6, 30, 17, '#16244a97');
+    rect(x - 12, y, 25, 17, night);
+    rect(x - 11, y, 16, 15, '#803348');
+    rect(x + 4, y, 8, 15, '#462341');
+    rect(x + 4, y - 10, 4, 8, '#743949');
+    rect(x + 3, y - 11, 6, 2, '#e1faff');
+    roof(x, y, 15, 12, true);
+    for (const k of [-9, -3, 6]) {
+      rect(x + k, y + 6, 4, 6, light);
+      rect(x + k, y + 8, 4, 1, '#962f30');
+      halo(x + k + 2, y + 9, 8);
+    }
+  }
+  home(30 * d, -26);
+  home(-23, -8);
+  home(19, 1);
+  // Clock tower and midnight star, or a decorated town square tree.
+  if (right) {
+    rect(-8, -27, 25, 60, night);
+    rect(-6, -26, 15, 55, '#943954');
+    rect(9, -26, 6, 55, '#5e2948');
+    for (const x of [-4, 2, 11]) {
+      rect(x, 4, 3, 14, light);
+      for (let y = 5; y < 18; y += 4) rect(x, y, 3, 1, '#9b5039');
+    }
+    roof(4, -27, 17, 33, false);
+    for (const [radius, color] of [
+      [11, night],
+      [9, '#b96b35'],
+      [8, '#ffdf95'],
+    ]) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(3, -13, radius, 0, Math.PI * 2);
+      c.fill();
+    }
+    rect(2, -20, 2, 8, night);
+    for (let j = 0; j < 5; j++) rect(3 - j, -13 - j, 2, 2, night);
+    halo(3, -13, 22);
+    garland(c, -9, -3, 27, 5);
+    rect(3, -67, 2, 9, '#ffd77f');
+    rect(0, -64, 8, 2, '#fff6bf');
+    halo(4, -63, 13);
+    home(-19, 18);
+  } else {
+    c.drawImage(fir(2.85), -47, -55);
+    for (let i = 0; i < 4; i++) garland(c, -7 - i * 4, -18 + 12 * i, 12 + 8 * i, 5);
+    halo(-1, -42, 25);
+    for (let i = 0; i < 6; i++) rect(-i - 1, -43 + i, 1 + i * 2, 2, '#ffd86b');
+    home(19, 25);
+  }
+  for (const x of [-31, 32, 1]) c.drawImage(pine, x - 12, 24 - Math.abs(x) * 0.28);
+  c.restore();
+}
+
+// Bake a pair of northern light curtains into a transparent river layer.
+// Stagger the vertical streaks and broken ripples to avoid a flat gradient.
+function aurora() {
+  const tile = surface(W, H),
+    c = tile.getContext('2d'),
+    rng = seeded('winter sky');
+  for (const [center, sign] of [
+    [182, 1],
+    [500, -1],
+  ]) {
+    for (let x = 0; x < W; x++) {
+      const u = x * sign;
+      const y = Math.round(
+        center + 44 * Math.sin(0.024 * u) + 15 * Math.sin(0.049 * u + 1) + 0.14 * (x - W / 2)
+      );
+      const height = Math.round(92 + 23 * Math.sin(0.13 * u) + 24 * rng());
+      const g = c.createLinearGradient(0, y - height, 0, y + 29);
+      g.addColorStop(0, '#6317fa00');
+      g.addColorStop(0.38, '#8164ff5f');
+      g.addColorStop(0.67, sign > 0 ? '#13e3c9bd' : '#20a8ffd9');
+      g.addColorStop(0.78, '#69ffcfdf');
+      g.addColorStop(0.81, '#14caada6');
+      g.addColorStop(1, '#00cbba00');
+      c.globalAlpha = 0.48 + 0.22 * Math.sin(u * 0.39) + rng() * 0.29;
+      c.fillStyle = g;
+      c.fillRect(x, y - height, 1, height + 29);
+      if (rng() < 0.4) {
+        c.fillStyle = '#87fff9a6';
+        c.fillRect(x, y + Math.round(rng() * 30) - 8, Math.floor(rng() * 6) + 1, 1);
+      }
+    }
+  }
+  c.globalAlpha = 1;
+  for (let i = 0; i < 430; i++) {
+    c.fillStyle = i % 4 ? '#a1daff7d' : '#fff9bebe';
+    c.fillRect(Math.floor(rng() * W), Math.floor(rng() * H), 1 + (i % 3), 1);
   }
   return tile;
 }
@@ -388,9 +516,11 @@ export function createTerrain() {
   const maps = relief(),
     cache = new Map(),
     evergreens = surface(W, H),
-    village = harbor(false),
+    village = harbor(),
     bridge = causeway(),
-    city = harbor(true),
+    landmarks = createLandmarks(surface, garland),
+    lightsOnWater = aurora(),
+    nearPine = fir(3.1),
     mist = cloud();
   forest(evergreens.getContext('2d'), maps[1]);
   let last,
@@ -423,7 +553,8 @@ export function createTerrain() {
       for (let y = top; y < 774; y += 1280) ctx.drawImage(tile, x, y, 576, 1280);
     }
     function ground(sector) {
-      const index = route[sector - 1],
+      const theme = environment(sector);
+      const index = theme === 'railway' ? 3 : route[sector - 1],
         mirrored = index === 1 || index === 2;
       const [water, cliffs] = layers(index);
       // Reverse alternate coastlines and vary the approach along the river.
@@ -433,11 +564,24 @@ export function createTerrain() {
         ctx.scale(-1, 1);
       }
       strip(water, 39, 0.32, mirrored);
+      if (!contrast) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha *= reduced
+          ? 0.26
+          : 0.32 + 0.06 * Math.sin(t * 0.8) + (g.fever ? 0.12 : 0) + g.flash * 0.075;
+        strip(lightsOnWater, 22, 0.55, mirrored);
+        ctx.restore();
+      }
+      if (theme === 'railway') strip(landmarks.frost, 53, 0.62, mirrored);
       strip(cliffs, 80, 1, mirrored);
       ctx.restore();
       const { top, pan: structurePan } = g.ground;
-      const buildings = hasPort(sector) ? city : village;
-      for (let y = top; y < 774; y += span) ctx.drawImage(buildings, -72 + structurePan, y, 576, span);
+      if (theme === 'factory' || theme === 'fortress') {
+        landmarks.district(ctx, theme, g.ground, t, reduced ? 0 : g.flash);
+      } else {
+        for (let y = top; y < 774; y += span) ctx.drawImage(village, -72 + structurePan, y, 576, span);
+      }
     }
     if (previous != null && !reduced && t >= changed && t - changed < 0.8) {
       ground(previous);
@@ -455,6 +599,20 @@ export function createTerrain() {
       ctx.fillStyle = g.fever ? '#fc8bc3' : '#ffcd73';
       ctx.globalAlpha = reduced ? 0.64 : 0.3 + g.flash * 0.65;
       for (let i = -273; i < 300; i += 42) ctx.fillRect(i, 57, 15, 3);
+      ctx.restore();
+    }
+    for (const crossing of g.ground.crossings) landmarks.express(ctx, crossing, t, reduced);
+    // Near branches pass faster than rooftops. Keep their tips to the
+    // outer edges so the road and cannons remain visible.
+    if (!contrast && environment(stage) !== 'factory') {
+      ctx.save();
+      ctx.globalAlpha = 0.83;
+      for (let i = 0; i < 6; i++) {
+        const side = i % 2;
+        const y = ((i * 203 + t * 157 + forward + 1200) % 1200) - 201;
+        const x = (side ? 432 : -160) + pan * 0.66 + (side ? -1 : 1) * (41 + (i % 3) * 9);
+        ctx.drawImage(nearPine, x, y, 160, 160);
+      }
       ctx.restore();
     }
     // Two depths of drifting snow. Larger flakes have a pixel cross silhouette.

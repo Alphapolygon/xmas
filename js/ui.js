@@ -1,6 +1,6 @@
 import { ships, today } from './routes.js';
 import { weapons, weaponInfo } from './combat.js';
-import { medals, liveries } from './progress.js';
+import { medals, liveries, jobs, career } from './progress.js';
 
 export const $ = (id) => document.getElementById(id);
 export function label(id, value) {
@@ -23,6 +23,14 @@ const escapeText = (value) =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const entry = (title, text) => `<div class="entry"><b>${title}</b><span>${text}</span></div>`;
 
+function pilotMeter(profile) {
+  const { level, points, needed } = career(profile.xp);
+  return `<div class="pilot-meter">
+   <div><b>Pilot Lv ${level}</b><small>${needed ? points + ' / ' + needed + ' XP' : 'MAX'}</small></div>
+   <progress aria-label="Pilot experience" max="${needed || 1}" value="${needed ? points : 1}"></progress>
+ </div>`;
+}
+
 export function panelContent(page, g, profile) {
   switch (page) {
     case 'menu':
@@ -38,7 +46,7 @@ export function panelContent(page, g, profile) {
         <small id="trait"></small>
         <button class="primary" id="go">${paused ? 'Resume' : 'Launch  ›'}</button>
         <div class="row"><button id="songs">♫ Music</button><button id="settings">Settings</button></div>
-        <div class="row"><button id="help">How to play</button><button id="profile">Pilot log</button></div>
+        <div class="row"><button id="help">How to play</button><button id="profile">Pilot log · Lv ${career(profile.xp).level}</button></div>
         <button id="scores" class="sub">Leaderboard</button><br>
         ${
           paused
@@ -131,6 +139,10 @@ export function panelContent(page, g, profile) {
           'Linked enemies snake down the arena. Destroy a middle segment and the tail turns into a second squad.'
         ) +
         entry(
+          'Winter patrol',
+          'Penguins leave a gap between shots. Elves fire crossing bolts. Peppermints fire a weaving shot. Snowmen follow a fast shot with a slow one. Bells cover a wide arc.'
+        ) +
+        entry(
           'Threats',
           'Break cyan shield generators. Orange bombs chain. Watch for rammers, vanishing fighters, pickup thieves and gold aces.'
         ) +
@@ -145,6 +157,22 @@ export function panelContent(page, g, profile) {
         entry(
           'Turrets',
           'Shoot the striped cannons on roofs and bridges for 200 points. Dodge the amber targeting line. Fly over them safely or use Nova.'
+        ) +
+        entry(
+          'Toy factory',
+          'Robots spring from the presses. Dodge their paired bolts and dive. Shoot them for 250 points and 10 XP.'
+        ) +
+        entry(
+          'Fortress',
+          'Shoot the brass cannons on the gate towers to stop their fire and black out their searchlights. Each awards 400 points and 15 XP.'
+        ) +
+        entry(
+          'Pilot jobs',
+          'Choose Guardian, Ranger or Bard in Pilot log. Each level adds shield, damage or shield recovery on perfect taps. Earn 30 XP per wave, 60 for boss waves and 2 per perfect tap.'
+        ) +
+        entry(
+          'Christmas express',
+          'On the frozen railway, each train carries two guns. Follow the moving cars and shoot the striped cannons for 200 points each. A wrecked gun stays on the train.'
         ) +
         entry(
           'Toy tanks',
@@ -164,6 +192,14 @@ export function panelContent(page, g, profile) {
       return (
         eyebrow('Career · manual runs only') +
         '<h2>Pilot log</h2>' +
+        pilotMeter(profile) +
+        select(
+          'job',
+          'Next launch',
+          jobs.map((j) => j.name)
+        ) +
+        '<b id="bonus"></b><small id="growth"></small>' +
+        '<p>Switch jobs freely between runs. Daily earns XP with bonuses off. Autopilot is practice.</p>' +
         entry('Best', profile.best + ' points · Wave ' + profile.deepest) +
         entry('Cleared', profile.waves + ' waves · ' + profile.wins + ' ten-wave clears') +
         entry('Perfect', profile.perfects + ' taps · Best streak ' + profile.streak) +
@@ -184,7 +220,11 @@ export function panelContent(page, g, profile) {
         'Signal lost' +
         '</h2><p>' +
         g.score +
-        ' points</p><p id="toast"></p>' +
+        ' points</p>' +
+        (g.mode === 'Autopilot'
+          ? ''
+          : '<b>+' + g.pilot.earned + ' XP this run</b>' + pilotMeter(profile)) +
+        '<p id="toast"></p>' +
         '<button class="primary" id="retry">Replay</button><button id="home">Menu</button>'
       );
   }

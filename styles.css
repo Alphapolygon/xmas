@@ -512,3 +512,27 @@ footer {
   color: var(--ice);
   font: 12px monospace;
 }
+
+.pilot-meter {
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: #05142ad9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pilot-meter div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pilot-meter progress {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  height: 7px;
+}
+#growth {
+  display: block;
+  margin-top: 4px;
+  text-transform: none;
+}

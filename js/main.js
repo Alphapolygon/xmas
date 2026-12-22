@@ -2,7 +2,7 @@ import { ships, today } from './routes.js';
 import { Soundtrack } from './audio.js';
 import { weapons, clamp } from './combat.js';
 import { Game } from './game.js';
-import { newProfile, record, liveries } from './progress.js';
+import { newProfile, record, liveries, jobs, career } from './progress.js';
 import { PERFECT } from './rhythm.js';
 import { createRenderer } from './renderer.js';
 import { $, label, hud, panelContent } from './ui.js';
@@ -27,6 +27,7 @@ try {
   /* Storage is optional. */
 }
 if (!liveries[profile.paint] || liveries[profile.paint][2] > profile.waves) profile.paint = 0;
+if (!Number.isInteger(profile.job) || !jobs[profile.job]) profile.job = 0;
 if (!ships[profile.ship] || ships[profile.ship][1] > profile.waves) profile.ship = 0;
 function save() {
   try {
@@ -57,13 +58,13 @@ const game = new Game({
       awardTime = 3;
     }
     // Do not block a wave change with two synchronous storage writes.
-    if (event === 'clear' || event === 'wave') {
+    if (['clear', 'wave', 'robot', 'cannon', 'perfect'].includes(event)) {
       if (!pendingSave)
         pendingSave = setTimeout(() => {
           pendingSave = null;
           save();
         }, 250);
-    } else if (event !== 'perfect' || earned.length) save();
+    } else save();
   },
 });
 function applySettings() {
@@ -95,6 +96,7 @@ function start() {
   game.start(mode, {
     bossOffset: profile.nextBoss ?? (profile.awards.includes(3) ? 2 : 0),
     ship: profile.ship,
+    profile,
     beats: audio.rhythm.beats,
     track: audio.name,
   });
@@ -163,6 +165,30 @@ function panel(name) {
   bind('resetSong', () => audio.select([]));
   label('title', audio.label);
   label('toast', awardTime > 0 ? award : '');
+  if ($('job')) {
+    const field = $('job');
+    field.selectedIndex = profile.job;
+    const describe = () => {
+      const job = jobs[profile.job];
+      const { level, points, needed } = career(profile.xp);
+      const rank = level - 1;
+      label('bonus', rank ? job.bonus(rank) : 'At level 2 · ' + job.bonus(1));
+      label(
+        'growth',
+        !needed
+          ? 'Level cap reached'
+          : rank
+            ? 'Next level · ' + job.bonus(rank + 1)
+            : 'Earn ' + (needed - points) + ' XP to unlock the first bonus.'
+      );
+    };
+    describe();
+    field.onchange = () => {
+      profile.job = field.selectedIndex;
+      describe();
+      save();
+    };
+  }
   if ($('paint')) {
     $('paint').value = profile.paint;
     $('paint').onchange = (e) => {

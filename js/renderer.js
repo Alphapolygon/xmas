@@ -1,3 +1,4 @@
+import { flightVolley } from './fleet.js';
 import { createTerrain } from './terrain.js';
 import { createAircraft } from './aircraft.js';
 import { batteries, badges, roles, effects } from './space.js';
@@ -76,6 +77,7 @@ export function createRenderer(canvas, overlay) {
         }
     }
     for (const o of invaders) fill(o);
+    for (const o of state.toys) fill(o);
     for (const o of state.defenses) if (o.hp > 0) fill(o);
     if (saucer.active) fill(saucer);
     for (let i = 0; i < N; i++)
@@ -194,10 +196,11 @@ export function createRenderer(canvas, overlay) {
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 7]);
       ctx.beginPath();
-      if (o.driver) {
+      if (o.driver || o.species) {
         // Preview the real paths including the snow drift and cookie ricochet.
         ctx.globalAlpha = contrast ? 1 : 0.74;
-        for (const shot of bossVolley(o, state.phase)) {
+        const plan = o.driver ? bossVolley(o, state.phase) : flightVolley(o);
+        for (const shot of plan) {
           ctx.moveTo(shot.x * w, shot.y * h);
           for (let t = 0.04; t <= (o.driver === 'fairy' ? 0.55 : 1.04); t += 0.04) {
             let u = shot.x + t * shot.vx + swayOffset(shot, t);
@@ -214,7 +217,7 @@ export function createRenderer(canvas, overlay) {
       ctx.globalAlpha = 1;
     }
     ctx.translate(x, y);
-    aircraft.fighter(ctx, o, contrast ? 'white' : o.chill ? '#75faff' : c, w, h, reduced);
+    aircraft.fighter(ctx, o, contrast ? 'white' : o.chill ? '#75faff' : c, w, h, reduced, state.elapsed);
     ctx.restore();
   }
   function details(w, h) {
@@ -252,6 +255,7 @@ export function createRenderer(canvas, overlay) {
       ctx.restore();
     }
     for (const o of invaders) enemy(o, w, h);
+    for (const o of state.toys) enemy(o, w, h);
     badges(ctx, state, w, h);
     if (saucer.active) enemy({ ...saucer, kind: 2 }, w, h);
     ctx.save();
@@ -462,6 +466,13 @@ export function createRenderer(canvas, overlay) {
         ctx.fillRect(bx - 2.2 * dpr, by - 9 * dpr, 4.4 * dpr, 18 * dpr);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(bx - 1.0 * dpr, by - 7 * dpr, 2.0 * dpr, 14 * dpr);
+      } else if (b.tower) {
+        ctx.fillStyle = '#ff7e39';
+        ctx.beginPath();
+        ctx.arc(bx, by, 7 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff9bf';
+        ctx.fillRect(bx - 3 * dpr, by - 3 * dpr, 6 * dpr, 6 * dpr);
       } else if (b.driver === 'santa') {
         ctx.fillStyle = '#ff2554';
         ctx.fillRect(bx - 6 * dpr, by - 6 * dpr, 12 * dpr, 12 * dpr);
@@ -515,7 +526,7 @@ export function createRenderer(canvas, overlay) {
           ctx.fillRect(-3, -1, 6, 2);
         }
         ctx.restore();
-      } else if (b.driver === 'frost') {
+      } else if (b.driver === 'frost' || b.species === 'snowman') {
         ctx.fillStyle = '#ff3373';
         ctx.beginPath();
         ctx.arc(bx, by, 6.8 * dpr, 0, 7);

@@ -1,10 +1,11 @@
 import { bosses, swayOffset } from './bosses.js';
+import { startPilot } from './progress.js';
 import { moveGround } from './ground.js';
 import { isConvoy, linkFleet, sever } from './convoy.js';
 import { drop, drift, newLanes, takeRefit } from './loot.js';
 import { remix, seeded, today, songRoute } from './routes.js';
 import { clamp, entry, volley, weapons } from './combat.js';
-import { formation, moveFleet, sectors } from './fleet.js';
+import { formation, moveFleet, sectors, featured } from './fleet.js';
 import { PERFECT, KICK, BUILD } from './rhythm.js';
 
 const center = (o) => o.x + o.w / 2;
@@ -18,7 +19,10 @@ export class Game {
     this.screen = 'menu';
   }
 
-  start(mode, { ship = 0, day = today(), beats = [], track = 'Polar Circuit', bossOffset = 0 } = {}) {
+  start(
+    mode,
+    { ship = 0, day = today(), beats = [], track = 'Polar Circuit', bossOffset = 0, profile } = {}
+  ) {
     this.day = day;
     this.ship = mode === 'Daily' ? 0 : ship;
     this.track = track;
@@ -94,6 +98,10 @@ export class Game {
     if (this.ship === 1) this.p.shield = this.p.max = 90;
     if (this.ship === 2) this.p.boost = 2;
     if (this.ship === 3) this.p.drones = 1;
+    startPilot(this, profile);
+    this.ground = null;
+    this.toys = [];
+    this.usedBelts = [];
     this.turrets = [];
     this.tanks = [];
     this.deploy(1);
@@ -105,6 +113,7 @@ export class Game {
     this.stage = ((n - 1) % 10) + 1;
     this.flightTime = 0;
     this.sortieTimer = 1.6;
+    this.openingVolley = true;
     this.hitsTaken = this.phase = 0;
     this.enemyTimer = n === 1 ? 1.1 : 0.25;
     this.bossTimer = 1.6;
@@ -118,7 +127,7 @@ export class Game {
     this.boss = this.invaders[0].pattern;
     if (this.section || this.mode === 'Daily')
       this.invaders = remix(this.invaders, n, this.section ? 'song' : this.day, this.section);
-    this.trains = isConvoy(this) ? linkFleet(this) : [];
+    this.trains = isConvoy(this) ? linkFleet(this, featured(n)) : [];
     // A new formation can appear around a ship flying near the top.
     if (n > 1 && this.p.y < 0.62) this.p.immune = Math.max(this.p.immune, 0.85);
     this.screen = 'play';
@@ -235,6 +244,7 @@ export class Game {
 
   get targets() {
     return this.invaders.concat(
+      this.toys,
       this.defenses.filter((o) => o.hp > 0 && o.y > 0.1 && o.y < 0.92 && o.x + o.w > 0 && o.x < 1)
     );
   }
@@ -244,6 +254,7 @@ export class Game {
     if (o.vanish > 0) return;
     if (
       !o.ground &&
+      !o.toy &&
       o.role !== 'guard' &&
       this.invaders.some(
         (i) => i.role === 'guard' && Math.hypot(center(i) - center(o), i.y - o.y) < 0.135
@@ -259,14 +270,29 @@ export class Game {
       o.hp = 0;
       o.warn = 0;
       o.cue = null;
+    } else if (o.toy) {
+      this.toys.splice(this.toys.indexOf(o), 1);
     } else {
       if (this.trains.length) sever(this, o);
       this.invaders.splice(this.invaders.indexOf(o), 1);
     }
     const points =
-      (o.tank ? 300 : o.ground ? 200 : o.role === 'ace' ? 500 : o.kind * 50) * this.multiplier;
+      (o.tower
+        ? 400
+        : o.toy
+          ? 250
+          : o.tank
+            ? 300
+            : o.ground
+              ? 200
+              : o.role === 'ace'
+                ? 500
+                : o.kind * 50) * this.multiplier;
     this.score += points;
-    this.float(center(o), o.y, '+' + points);
+    const previousXP = this.pilot.earned;
+    if (o.tower || o.toy) this.progress(o.tower ? 'cannon' : 'robot', this);
+    const xp = this.pilot.earned - previousXP;
+    this.float(center(o), o.y, '+' + points + (xp ? ' · ' + xp + ' XP' : ''));
     this.charge(6);
     if (o.ground) this.loot.push({ x: center(o), y: o.y + o.h / 2, type: -1, vy: 0.32 });
     else drop(this, o);
@@ -575,9 +601,11 @@ export class Game {
     moveFleet(this, dt * (this.buffs.Freeze ? 0.32 : 1), beat);
     if (this.screen !== 'play') return;
     if (!p.immune) {
-      const contact = invaders.find(
+      const aircraft = this.toys.length ? invaders.concat(this.toys) : invaders;
+      const contact = aircraft.find(
         (o) =>
           !(o.vanish > 0) &&
+          (!o.toy || o.age > 0.55) &&
           Math.abs(center(o) - p.x) < o.w / 2 + 0.016 &&
           Math.abs(o.y + o.h / 2 - p.y) < o.h / 2 + 0.012
       );

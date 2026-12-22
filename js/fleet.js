@@ -2,16 +2,24 @@ import { bossAt, bossVolley } from './bosses.js';
 import { moveTrains } from './convoy.js';
 export const sectors = [
   'Reindeer pass',
-  'Elf workshop',
-  'Sugarplum valley',
+  'Frozen railway',
+  'Glacier express',
   'Blizzard',
   null,
   'Toy factory',
-  'Krampus fleet',
-  'Midnight sleigh ride',
-  'North Pole defense',
+  'Gift assembly line',
+  'Midnight express',
+  'Santa’s fortress',
   null,
 ];
+
+// Different flights lead each sector, then rotate on subsequent circuits.
+const flights = ['penguin', 'elf', 'mint', 'snowman', 'bell'];
+const roster = [0, 1, 2, 3, null, 4, 2, 0, 1, null];
+export function featured(wave, shift = 0) {
+  if (wave % 5 === 0) return null;
+  return flights[(roster[(wave - 1) % 10] + Math.floor((wave - 1) / 10) + shift) % flights.length];
+}
 
 export function formation(wave, offset = 0) {
   const stage = ((wave - 1) % 10) + 1;
@@ -52,12 +60,23 @@ export function formation(wave, offset = 0) {
       if (stage === 6 && (r === 1 || r === 2) && d < 2) continue;
       if ((stage === 4 || stage === 8) && (r + c) % 2 && r > 0) continue;
       const kind = stage === 1 || r === 0 ? 1 : stage === 2 || (stage !== 3 && r < 3) ? 2 : 3;
-      const offset = [(3 - d) * 0.035, d * 0.027, Math.sin(c * 1.6) * 0.036, (c % 2) * 0.048][
-        (stage - 1) % 4
-      ];
-      const y = 0.2 + r * 0.084 + offset;
+      const offset = [
+        (3 - d) * (stage === 1 ? 0.021 : 0.035),
+        d * 0.027,
+        Math.sin(c * 1.6) * 0.036,
+        (c % 2) * 0.048,
+      ][(stage - 1) % 4];
+      const y = 0.2 + r * (stage === 1 ? 0.102 : 0.084) + offset;
       const hp = (kind === 3 || (kind === 2 && stage === 2) ? 2 : 1) + Math.floor((wave - 1) / 10);
-      add(0.5 + (c - 3) * 0.094, y, kind, hp, 0.05 + 0.005 * kind, 0.034, c * 0.35 + r * 1.05);
+      add(
+        0.5 + (c - 3) * (stage === 1 ? 0.087 : 0.094),
+        y,
+        kind,
+        hp,
+        0.05 + 0.005 * kind,
+        0.034,
+        c * 0.35 + r * 1.05
+      );
     }
   }
   // Introduce one new threat at a time, keeping standard enemies in the mix.
@@ -81,7 +100,74 @@ export function formation(wave, offset = 0) {
   if (stage >= 6) specialize(-6, 'guard', 1);
   if (stage >= 7) specialize(5, 'thief');
   if ([4, 9].includes(stage)) specialize(3, 'ace', 5);
+  // Keep the existing combat classes for scoring and damage. Never obscure
+  // a specialist's role colors or disturb the spacing of explosive pairs.
+  for (const [i, o] of fleet.entries()) {
+    if (o.role) continue;
+    if (i >= 7 && i < 14) o.species = featured(wave);
+    else if (wave >= 4 && i >= 14 && i % 2 === 0) o.species = featured(wave, 2);
+  }
   return fleet;
+}
+
+// Motions are measured from a slot, so a dive always rejoins the same flight.
+function fly(o, t) {
+  const u = t * 2 + o.phase;
+  switch (o.species) {
+    case 'penguin': // Skate, brake, reverse.
+      o.x = o.slot.x + 0.15 * Math.tanh(1.7 * Math.sin(t * 1.35));
+      o.y += 0.009 * (1 - Math.cos(2.7 * t));
+      break;
+    case 'elf': // Spring up and settle between hops.
+      o.y -= 0.064 * Math.max(0, Math.sin(u)) ** 2;
+      break;
+    case 'mint':
+      o.x += 0.057 * Math.cos(u);
+      o.y += 0.032 * Math.sin(u);
+      break;
+    case 'snowman':
+      o.x = o.slot.x + 0.078 * Math.sin(t * 0.85 + o.phase * 0.35);
+      o.y += 0.095 * (1 - Math.cos(t * 1.4)) * 0.5;
+      break;
+    case 'bell': {
+      const swing = 0.86 * Math.sin(2.25 * t);
+      o.x = o.slot.x + 0.16 * Math.sin(swing);
+      o.y += 0.09 * (Math.cos(swing) - 1);
+      break;
+    }
+  }
+}
+
+// The preview and the actual shot share one plan, including curved shots.
+export function flightVolley(o) {
+  const x = o.x + o.w / 2,
+    y = o.y + o.h;
+  const dy = (o.targetY ?? 0.86) - y;
+  const aim = Math.atan2(((o.target - x) * 9) / 16, dy);
+  const forward = dy < 0 ? Math.PI : 0;
+  const shot = (angle, speed, origin = x) => ({
+    species: o.species,
+    x: origin,
+    y,
+    vx: (Math.sin(angle) * speed * 16) / 9,
+    vy: Math.cos(angle) * speed,
+  });
+  switch (o.species) {
+    case 'robot':
+      return [-1, 1].map((side) => shot(aim, 0.44, x + side * o.w * 0.41));
+    case 'penguin': // A safe lane opens between the skates.
+      return [-1, 1].map((side) => shot(forward + side * 0.21, 0.48));
+    case 'elf':
+      return [-1, 1].map((side) =>
+        shot(aim - side * (dy < 0 ? -0.115 : 0.115), 0.42, x + side * o.w * 0.46)
+      );
+    case 'mint':
+      return [{ ...shot(aim, 0.39), sway: 0.065, age: 0 }];
+    case 'snowman':
+      return [shot(aim, 0.5), shot(aim, 0.29)];
+    case 'bell':
+      return [-1, 0, 1].map((i) => shot(forward + i * 0.59, 0.34));
+  }
 }
 
 function special(g, o, dt) {
@@ -142,7 +228,7 @@ export function arm(o, target, delay = 0.52, targetY = null) {
   o.cue = null;
   o.warn = delay;
   o.targetY = targetY;
-  o.target = o.kind === 2 ? o.x + o.w / 2 : target;
+  o.target = !o.species && o.kind === 2 ? o.x + o.w / 2 : target;
   return true;
 }
 
@@ -222,6 +308,7 @@ export function moveFleet(g, dt, beat = 0) {
         if (boss.driver === 'nutcracker') o.x = slot.x + 0.21 * Math.tanh(2 * Math.sin(t));
         if (boss.driver === 'krampus') o.y += 0.065 * Math.max(0, Math.sin(t * 1.6)) ** 3;
       }
+      if (o.species) fly(o, t);
       if (o.harness) {
         // The pair bounds in alternating strides ahead of its sleigh.
         o.y += o.harness * 0.013 * Math.sin(t * 5);
@@ -238,8 +325,10 @@ export function moveFleet(g, dt, beat = 0) {
       o.bank = Math.max(-1, Math.min(1, ((o.x - lastX) * 3) / dt));
     }
     if (o.warn > 0 && warningReady(g, o, dt)) {
-      if (o.driver) {
-        for (const { x, y, ...shot } of bossVolley(o, phase)) g.shoot(x, y, shot);
+      if (o.species || o.driver) {
+        const plan = o.driver ? bossVolley(o, phase) : flightVolley(o);
+        for (const { x, y, ...shot } of plan) g.shoot(x, y, shot);
+        if (!o.driver) continue;
         o.salvo++;
         o.burst = false;
         continue;
@@ -273,7 +362,11 @@ export function moveFleet(g, dt, beat = 0) {
   if (g.enemyTimer <= 0 || (cue && g.enemyTimer < 0.38)) {
     const ready = formation.filter((o) => o !== boss && o.warn <= 0 && !(o.vanish > 0));
     if (ready.length) {
-      const o = ready[Math.floor(random() * ready.length)];
+      // Let the featured flight demonstrate its attack on the first cue.
+      const featuredFlight = g.openingVolley ? ready.filter((o) => o.species === featured(wave)) : [];
+      const shooters = featuredFlight.length ? featuredFlight : ready;
+      g.openingVolley = false;
+      const o = shooters[Math.floor(random() * shooters.length)];
       arm(o, p.x, 0.52, p.y);
       g.enemyTimer = Math.max(0.31, 1.05 - 0.067 * wave);
     } else g.enemyTimer = 0.08;

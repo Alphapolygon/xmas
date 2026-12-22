@@ -124,41 +124,54 @@ const hulls = [
     '  c',
   ],
 ];
-function build(rows, ink) {
+function build(kind, ink, frame) {
+  const rows = hulls[kind];
+  const t = (frame * Math.PI) / 4;
+  const stride = Math.round(2 * Math.sin(t)),
+    bob = Math.round(1.5 * Math.cos(t));
+  const pad = kind === 0 ? 0 : 2;
   const canvas = document.createElement('canvas');
-  const radius = Math.max(...rows.map((s) => s.length));
+  const radius = pad + Math.max(...rows.map((s) => s.length));
   canvas.width = radius * 2 + 1;
-  canvas.height = rows.length + 2;
+  canvas.height = rows.length + 2 + pad * 2;
   const c = canvas.getContext('2d');
   for (const edge of [true, false]) {
     rows.forEach((row, y) => {
       for (let i = 0; i < row.length; i++) {
         if (row[i] === ' ') continue;
-        c.fillStyle = edge ? '#030a1c' : ink[row[i]];
         const d = edge ? 1 : 0;
-        for (const x of [radius + i, radius - i]) c.fillRect(x - d, y + 1 - d, 1 + 2 * d, 1 + 2 * d);
+        for (const side of i ? [-1, 1] : [1]) {
+          let x = radius + i * side,
+            v = y + 1 + pad;
+          let color = ink[row[i]];
+          if (kind === 1) {
+            // Bounding hooves, nodding antlers and a blinking nose.
+            if (y < 8) v += Math.round((bob * (8 - y)) / 8);
+            if (y >= 16 && i >= 4) v += stride * side;
+            if (y === 13 && i <= 1) color = frame < 3 ? '#ff8b89' : ink.l;
+          } else if (kind === 2) {
+            if (y <= 7) v -= Math.round(1 + Math.cos(t));
+            if (y < 4) x += Math.round((stride * (4 - y)) / 4);
+            if (y === 16) v += side * stride;
+          } else if (kind === 3) {
+            x += Math.round((stride * (21 - y)) / 21);
+            if (y <= 4) v += Math.round(bob * 0.7);
+            if (row[i] === 'a' || (i <= 2 && y <= 4))
+              color = ['#fff5b2', '#ff5468', '#60ffdf', '#ffd665'][(frame + y + (side > 0 ? 0 : 1)) % 4];
+          } else if (kind === 5) {
+            if (i >= 6) x += side * bob;
+            if (row[i] === 'c' && (frame + y) % 8 < 3) color = '#ffffff';
+          }
+          c.fillStyle = edge ? '#030a1c' : color;
+          c.fillRect(x - d, v - d, 1 + 2 * d, 1 + 2 * d);
+        }
       }
     });
   }
   return canvas;
 }
 
-// Paint at sprite resolution, then reuse the boss and its shadow.
-function bossSprite(driver) {
-  const ice = driver === 'frost';
-  const img = document.createElement('canvas');
-  img.width = 86;
-  img.height = 58;
-  const c = img.getContext('2d');
-  const ink = '#170f2f',
-    white = '#fff9de',
-    shade = '#9ec8e3',
-    red = '#e42242',
-    green = '#058464';
-  const gold = ice ? '#95faff' : '#ffc74b',
-    highlight = ice ? '#f1ffff' : '#fff49a';
-  const body = ice ? '#3678d5' : '#d61539',
-    dark = ice ? '#252d82' : '#720f38';
+function brushes(c, ink) {
   function box(x, y, w, h, color) {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -183,6 +196,182 @@ function bossSprite(driver) {
     c.fillStyle = color;
     c.fill();
   }
+
+  function pivot(x, y, angle, paint) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.translate(-x, -y);
+    paint();
+    c.restore();
+  }
+  return { box, oval, line, shape, pivot };
+}
+
+// Small character sprites share the bosses' lined pixel drawing tools.
+function character(species, frame, accent) {
+  const img = document.createElement('canvas');
+  img.width = img.height = 32;
+  const c = img.getContext('2d');
+  const ink = '#0b102c',
+    white = '#fffbe7',
+    red = '#f7325b',
+    gold = '#ffbb38',
+    snow = '#96dcff';
+  const { oval, box, shape, line, pivot } = brushes(c, ink);
+  const t = (frame * Math.PI) / 4,
+    s = Math.sin(t),
+    a = Math.round(3 * s),
+    b = Math.round(2 * Math.cos(t));
+  function eyes(y) {
+    for (const x of [12, 20]) {
+      oval(x, y, 1, frame === 6 ? 0 : 2, ink);
+      if (frame !== 6) box(x, y - 1, 1, 1, white);
+    }
+  }
+  function ball(x, y, r, color) {
+    oval(x, y, r + 1, r + 1, ink);
+    oval(x, y, r, r, color);
+    box(x - 1, y - 1, 2, 1, white);
+  }
+  if (species === 'robot') {
+    // A brass winding key, boxing gloves and alternating rocket boots.
+    box(15, 2, 2, 5, gold);
+    for (const d of [-1, 1]) {
+      const key = 16 + d * (2 + Math.round(2 * Math.cos(t)));
+      ball(key, 3, 2, gold);
+      box(key, 2, 1, 2, ink);
+      const hand = 20 + d * a;
+      line(ink, 4, 16 + d * 6, 17, 16 + d * 12, hand);
+      ball(16 + d * 12, hand, 3, red);
+      box(13 + d * 5, 23 + d * b, 6, 5, ink);
+      box(14 + d * 5, 24 + d * b, 4, 2, snow);
+      box(15 + d * 5, 27 + d * b, 2, 3 - d * b, '#ffb239');
+    }
+    box(8, 15, 16, 10, ink);
+    box(9, 16, 14, 7, red);
+    box(10, 18, 12, 2, gold);
+    box(14, 17, 4, 5, gold);
+    box(5, 6, 22, 10, ink);
+    box(6, 7, 20, 8, '#49b9cf');
+    box(7, 7, 17, 2, white);
+    box(8, 10, 16, 4, ink);
+    for (const x of [10, 18]) box(x, 11, 4, 2, frame === 4 ? red : '#fffa73');
+  } else if (species === 'penguin') {
+    // Feet scissor as the flippers lift in opposite directions.
+    for (const d of [-1, 1]) {
+      oval(16 + d * 5, 27 + d * b, 5, 2, ink);
+      oval(16 + d * 5, 27 + d * b, 4, 1, gold);
+      line(ink, 5, 16 + d * 7, 16, 16 + d * 13, 18 + d * a);
+      line('#4161be', 2, 16 + d * 7, 16, 16 + d * 13, 18 + d * a);
+    }
+    oval(16, 16, 10, 12, ink);
+    oval(16, 15, 9, 11, '#354ea1');
+    for (const x of [13, 19]) oval(x, 12, 4, 5, white);
+    oval(16, 21, 6, 5, white);
+    eyes(12);
+    shape(gold, 12, 14, 20, 14, 16, 17);
+    line(red, 3, 7, 17, 14, 19, 23, 17, 28, 15 - b);
+    oval(16, 6, 8, 4, red);
+    box(7, 6, 18, 2, white);
+    oval(17 + a, 2, 2, 2, white);
+  } else if (species === 'elf') {
+    for (const d of [-1, 1]) {
+      shape('#ffb585', 16 + d * 6, 14, 16 + d * 15, 11 + b, 16 + d * 13, 18, 16 + d * 6, 21);
+      ball(16 + d * 10, 24 + d * a, 3, red);
+      oval(16 + d * 4, 28 - d * b, 3, 2, ink);
+    }
+    oval(16, 23, 7, 6, ink);
+    oval(16, 23, 6, 5, '#00cb85');
+    box(15, 24, 3, 3, gold);
+    oval(16, 16, 10, 8, ink);
+    oval(16, 16, 9, 7, '#ffb88c');
+    eyes(16);
+    line(ink, 1.5, 14, 19, 16, 20, 18, 19);
+    shape('#06c888', 6, 12, 12, 3, 21, 2, 26 + a, 6 + b, 18, 6, 25, 12);
+    ball(26 + a, 6 + b, 2, gold);
+    box(6, 9, 20, 4, ink);
+    box(7, 9, 18, 3, red);
+    box(12, 9, 3, 3, white);
+  } else if (species === 'snowman') {
+    for (const d of [-1, 1]) {
+      line(ink, 2.5, 16 + d * 6, 22, 16 + d * 13, 20 + d * a);
+      ball(16 + d * 12, 19 + d * a, 2, red);
+    }
+    oval(16, 22, 10, 9, ink);
+    oval(16, 22, 9, 8, snow);
+    oval(15, 22, 7, 7, white);
+    box(15, 21, 2, 2, ink);
+    box(15, 25, 2, 2, ink);
+    line(red, 4, 10, 17, 17, 19, 23, 17, 29, 18 + b);
+    pivot(16, 18, 0.16 * s, () => {
+      oval(16, 12, 9, 7, ink);
+      oval(16, 12, 8, 6, white);
+      eyes(12);
+      shape('#ff892a', 15, 13, 23, 15, 15, 16);
+      box(10, 1, 12, 7, ink);
+      box(11, 4, 10, 2, red);
+      box(6, 7, 20, 2, ink);
+    });
+  } else if (species === 'mint') {
+    // Spiral candy turns inside a crinkled wrapper.
+    for (const d of [-1, 1])
+      shape('#05d492', 16 + d * 7, 16, 16 + d * 15, 8 + b, 16 + d * 14, 16, 16 + d * 15, 24 + b);
+    ball(16, 16, 11, white);
+    pivot(16, 16, t / 6, () => {
+      for (let i = 0; i < 6; i++) {
+        c.translate(16, 16);
+        c.rotate(Math.PI / 3);
+        c.translate(-16, -16);
+        line(red, 4, 16, 16, 21, 14, 25, 10);
+      }
+    });
+    oval(16, 16, 4, 4, ink);
+    box(14, 15, 2, 2, white);
+    box(18, 15, 2, 2, white);
+    box(10, 8, 4, 2, white);
+  } else if (species === 'bell') {
+    pivot(16, 6, 0.24 * s, () => {
+      ball(16 - b, 26, 3, gold);
+      shape('#df7323', 4, 24, 8, 19, 9, 11, 12, 7, 20, 7, 23, 11, 24, 19, 28, 24);
+      oval(15, 15, 6, 8, gold);
+      box(11, 11, 2, 7, white);
+      box(5, 22, 22, 3, ink);
+      box(6, 22, 20, 2, '#ffef7f');
+      shape(red, 16, 6, 8, 1, 7, 9, 16, 7, 25, 9, 24, 1);
+      ball(16, 6, 2, '#22de89');
+      line(ink, 2, 14, 16, 16, 17, 16, 19);
+      line(ink, 2, 20, 16, 18, 17, 18, 19);
+    });
+  }
+  if (accent) {
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = 0.4;
+    box(0, 0, 32, 32, accent);
+  }
+  return img;
+}
+
+// Paint at sprite resolution, then reuse the boss and its shadow.
+function bossSprite(driver, frame) {
+  const ice = driver === 'frost';
+  const img = document.createElement('canvas');
+  img.width = 86;
+  img.height = 58;
+  const c = img.getContext('2d');
+  const ink = '#170f2f',
+    white = '#fff9de',
+    shade = '#9ec8e3',
+    red = '#e42242',
+    green = '#058464';
+  const gold = ice ? '#95faff' : '#ffc74b',
+    highlight = ice ? '#f1ffff' : '#fff49a';
+  const body = ice ? '#3678d5' : '#d61539',
+    dark = ice ? '#252d82' : '#720f38';
+  const { box, oval, line, shape, pivot } = brushes(c, ink);
+  const t = (frame * Math.PI) / 4,
+    swing = Math.sin(t),
+    lift = Math.round(2 * Math.cos(t));
   function present(x, y, w, h, color, ribbon) {
     box(x - 1, y - 1, w + 2, h + 2, ink);
     box(x, y, w, h, color);
@@ -247,12 +436,15 @@ function bossSprite(driver) {
       box(9, 30, 19, 6, ink);
       box(10, 31, 17, 3, gold);
       for (let x = 11; x < 25; x += 4) box(x, 34, 2, 6, '#ef9b36');
+      c.save();
+      c.translate(0, lift);
       oval(12, 46, 10, 9, ink);
       oval(12, 46, 9, 8, '#b06028');
       oval(12, 46, 8, 7, gold);
       oval(12, 46, 6, 5, blue);
       oval(12, 47, 4, 4, ink);
       box(9, 40, 6, 1, white);
+      c.restore();
       box(22, 20, 7, 14, shade);
       box(21, 19, 6, 11, white);
     });
@@ -278,7 +470,9 @@ function bossSprite(driver) {
     });
     box(40, 23, 6, 9, '#b04134');
     box(40, 23, 4, 7, '#ff8853');
-    box(34, 34, 18, 7, ink);
+    box(34, 34, 18, 9, ink);
+    const jaw = Math.round(2 + 2 * swing);
+    for (let i = 35; i <= 50; i += 3) box(i, 38 + jaw, 2, 2, shade);
     for (let i = 35; i <= 50; i += 3) box(i, 35, 2, 4, white);
     box(39, 44, 8, 12, gold);
     box(41, 46, 4, 8, red);
@@ -302,6 +496,7 @@ function bossSprite(driver) {
       line(cream, 4, 5, 35, 21, 19, 36, 30);
       for (let i = 0; i < 4; i++) oval(9 + i * 5, 35, 3, 2, i % 2 ? red : green);
     });
+    c.translate(Math.round(3 * swing), 1 + lift);
     oval(43, 41, 17, 14, ink);
     oval(43, 41, 16, 13, biscuit);
     oval(43, 20, 20, 19, ink);
@@ -309,7 +504,7 @@ function bossSprite(driver) {
     oval(43, 18, 17, 15, '#ed9847');
     line(cream, 3, 28, 14, 32, 9, 37, 12, 43, 7, 48, 12, 53, 9, 58, 14);
     pair(() => {
-      oval(36, 18, 3, 4, ink);
+      oval(36, 18, 3, frame === 5 ? 1 : 4, ink);
       box(35, 16, 2, 2, white);
       oval(31, 24, 3, 2, red);
     });
@@ -325,12 +520,18 @@ function bossSprite(driver) {
     const violet = '#793abe',
       rose = '#ff79be';
     pair(() => {
+      c.save();
+      c.translate(38, 31);
+      c.scale(0.81 + 0.19 * swing, 1);
+      c.rotate(0.12 * Math.cos(t));
+      c.translate(-38, -31);
       shape(violet, 38, 30, 24, 10, 3, 4, 5, 20, 14, 31, 32, 36);
       shape('#62e7f6', 32, 29, 20, 15, 7, 10, 12, 23, 23, 30);
       shape(rose, 38, 31, 19, 28, 6, 38, 9, 48, 25, 45);
       line(white, 1.5, 6, 8, 15, 23, 33, 31, 13, 42);
       star(16, 19, 4);
       star(18, 37, 4);
+      c.restore();
       oval(32, 23, 7, 10, ink);
       oval(32, 23, 6, 9, '#d33682');
     });
@@ -367,7 +568,7 @@ function bossSprite(driver) {
       oval(39, 10, 5, 4, '#ffb6db');
       box(37, 18, 3, 4, ink);
       box(34, 23, 4, 2, '#ef728c');
-      line(highlight, 3, 37, 30, 25, 35, 19, 31);
+      line(highlight, 3, 37, 30, 25, 35 + lift, 19, 31 + lift * 2);
     });
     shape(gold, 34, 4, 40, 8, 43, 1, 47, 8, 53, 4, 50, 12, 36, 12);
     oval(43, 9, 2, 3, violet);
@@ -386,10 +587,12 @@ function bossSprite(driver) {
       shape('#ad6438', 29, 23, 17, 23, 8, 18, 4, 8, 8, 1, 10, 10, 17, 14, 30, 13);
       line('#ffcd75', 3, 6, 5, 10, 14, 19, 18, 29, 16);
       for (let x = 13; x < 26; x += 5) line(ink, 2, x, 14, x - 2, 21);
-      line(gold, 2, 26, 31, 11, 40);
-      shape(gold, 5, 48, 7, 40, 13, 37, 18, 41, 19, 47, 23, 51, 2, 51);
-      box(9, 52, 6, 3, '#e59236');
-      box(9, 41, 3, 6, white);
+      pivot(26, 31, 0.18 * swing, () => {
+        line(gold, 2, 26, 31, 11, 40);
+        shape(gold, 5, 48, 7, 40, 13, 37, 18, 41, 19, 47, 23, 51, 2, 51);
+        box(9, 52, 6, 3, '#e59236');
+        box(9, 41, 3, 6, white);
+      });
     });
     shape('#831c46', 25, 20, 43, 11, 61, 20, 55, 36, 43, 47, 30, 36);
     pair(() => {
@@ -401,7 +604,7 @@ function bossSprite(driver) {
     oval(43, 32, 5, 3, ink);
     box(40, 30, 6, 2, ember);
     line(ink, 4, 34, 38, 43, 42, 52, 38);
-    shape(red, 40, 39, 47, 39, 47, 47, 43, 51, 40, 48);
+    shape(red, 40, 39, 47, 39, 47, 47 + lift, 43, 51 + lift, 40, 48 + lift);
     star(43, 12, 5);
     return img;
   }
@@ -412,15 +615,39 @@ function bossSprite(driver) {
   present(10, 18, 11, 14, ice ? '#854cca' : red, white);
   present(20, 14, 12, 15, '#1563af', '#ffcd38');
   present(15, 24, 14, 10, '#069266', '#ffdb43');
+  c.save();
+  c.translate(0, 2 + lift);
   oval(44, 34, 19, 12, ink);
   oval(44, 34, 18, 11, ice ? shade : red);
   if (ice) {
     oval(44, 33, 14, 10, '#e3ffff');
     box(43, 32, 3, 3, ink);
-    line(ink, 3, 53, 33, 63, 29, 67, 22);
-    line(ink, 2, 63, 29, 71, 26);
+    pivot(53, 33, 0.34 * swing, () => {
+      line(ink, 3, 53, 33, 63, 29, 67, 22);
+      line(ink, 2, 63, 29, 71, 26);
+    });
     // Windblown scarf, coal smile and carrot nose.
-    shape(red, 32, 25, 48, 25, 57, 27, 54, 31, 34, 31, 26, 24, 19, 24, 22, 19, 29, 20);
+    shape(
+      red,
+      32,
+      25,
+      48,
+      25,
+      57,
+      27,
+      54,
+      31,
+      34,
+      31,
+      26,
+      24 + lift,
+      19,
+      24 + lift * 2,
+      22,
+      19 + lift * 2,
+      29,
+      20 + lift
+    );
     box(36, 26, 4, 5, '#ffc450');
     box(50, 27, 3, 4, '#ffc450');
     oval(44, 18, 13, 10, ink);
@@ -462,15 +689,20 @@ function bossSprite(driver) {
     box(43, 20, 2, 1, '#ffd7a3');
     shape(red, 31, 13, 34, 7, 43, 1, 51, 2, 59, 8, 62, 14, 57, 15, 51, 10, 55, 14);
     line('#ff7859', 2, 34, 11, 38, 7, 45, 4);
-    oval(61, 14, 4, 4, ink);
-    oval(61, 14, 3, 3, white);
+    oval(61, 14 + lift, 4, 4, ink);
+    oval(61, 14 + lift, 3, 3, white);
     box(30, 11, 27, 5, ink);
     box(31, 11, 25, 4, white);
     box(33, 10, 20, 2, '#fff');
-    box(59, 28, 5, 7, white);
-    oval(66, 30, 4, 4, ink);
-    oval(66, 30, 3, 3, green);
+    pivot(58, 30, 0.76 * swing - 0.45, () => {
+      line(ink, 8, 58, 30, 69, 30);
+      line(red, 6, 58, 30, 69, 30);
+      box(59, 28, 5, 7, white);
+      oval(66, 30, 4, 4, ink);
+      oval(66, 30, 3, 3, green);
+    });
   }
+  c.restore();
   // Curled runners under the lacquered side panel.
   for (const x of [19, 58]) {
     line(ink, 5, x, 46, x - 4, 54);
@@ -502,8 +734,9 @@ function bossSprite(driver) {
 
 export function createAircraft() {
   const cache = new Map();
-  function sprite(kind, color, driver) {
-    const key = driver || kind + color;
+  function sprite(kind, color, driver, species, frame = 0) {
+    const accent = color === 'white' || color === '#75faff' ? color : null;
+    const key = (driver || (species ? species + accent : kind + color)) + ':' + frame;
     if (!cache.has(key)) {
       const palette = [
         { w: '#f7ffff', s: '#aacced', l: '#496699', b: '#132551', c: color, a: '#2288b8' },
@@ -513,7 +746,11 @@ export function createAircraft() {
         null,
         { w: '#f5ffe7', s: color, l: '#279989', b: '#17304f', c: '#a2ffc3', a: color },
       ][kind];
-      const img = driver ? bossSprite(driver) : build(hulls[kind], palette);
+      const img = driver
+        ? bossSprite(driver, frame)
+        : species
+          ? character(species, frame, accent)
+          : build(kind, palette, frame);
       const shade = document.createElement('canvas');
       shade.width = img.width;
       shade.height = img.height;
@@ -543,7 +780,10 @@ export function createAircraft() {
       c.drawImage(img, -width / 2, -height / 2, width, height);
     }
   }
-  function fighter(c, o, color, w, h, reduced) {
+  function fighter(c, o, color, w, h, reduced, elapsed) {
+    const frame = reduced
+      ? 0
+      : Math.floor(elapsed * 10 + (o.phase ?? 0) * 2 + (o.harness === 1 ? 4 : 0)) % 8;
     const width = o.w * w * (o.kind === 4 ? 1.06 : 1.16),
       height = o.h * h;
     const bank = reduced || o.kind >= 4 ? 0 : o.bank || 0;
@@ -558,7 +798,15 @@ export function createAircraft() {
       c.stroke();
     }
     const spriteKind = o.escort ?? o.kind;
-    blit(c, sprite(spriteKind, color, o.driver), width, height, -bank, !reduced && o.hitFlash > 0.45);
+    const scale = o.driver ? 1 : o.species ? 1.12 : 1.16;
+    blit(
+      c,
+      sprite(spriteKind, color, o.driver, o.species, frame),
+      width * scale,
+      height * scale,
+      -bank,
+      !reduced && o.hitFlash > 0.45
+    );
   }
   function pilot(c, g, paint, dpr, reduced) {
     const { p } = g,

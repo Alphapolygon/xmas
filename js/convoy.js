@@ -18,7 +18,7 @@ function train(members, dir, down = 1, turn = false) {
   return { members, dir, vertical, trail, dest: turn ? y + vertical * gap : y };
 }
 
-export function linkFleet(g) {
+export function linkFleet(g, species) {
   const count = Math.min(g.invaders.length, 14 + Math.min(5, Math.floor(g.wave / 4)));
   g.invaders.length = count;
   const dir = g.section?.shape % 2 ? -1 : 1;
@@ -29,6 +29,7 @@ export function linkFleet(g) {
     o.y = i <= 10 ? 0.31 : 0.31 - gap;
     o.kind = i === 0 ? 3 : i % 3 === 0 ? 2 : 1;
     o.role = i === 6 ? 'bomb' : null;
+    o.species = i % 3 === 1 ? species : null;
     o.hp = o.maxHp = (i === 0 ? 4 : i % 3 === 0 ? 2 : 1) + Math.floor((g.wave - 1) / 10);
     o.leader = i === 0;
   }

@@ -16,7 +16,68 @@ export const liveries = [
   ['Nebula', '#ea99ff', 25],
 ];
 
+// Career levels are separate from in-flight refits. Applying only the
+// difference on level-up preserves the player's current build and damage.
+export const jobs = [
+  {
+    name: 'Guardian',
+    bonus: (n) => '+' + 4 * n + ' max shield',
+    apply(p, n) {
+      p.max += 4 * n;
+      p.shield += 4 * n;
+    },
+  },
+  {
+    name: 'Ranger',
+    bonus: (n) => '+' + 3 * n + '% base damage',
+    apply(p, n) {
+      p.damage += 0.03 * n;
+    },
+  },
+  {
+    name: 'Bard',
+    bonus: (n) => '+' + n + ' shield per perfect tap',
+    apply(p, n) {
+      p.resonance += n;
+    },
+  },
+];
+const thresholds = [0, 80, 180, 300, 440, 600, 780, 980, 1200, 1440];
+export function career(xp) {
+  const total = Number.isSafeInteger(xp) ? Math.min(Math.max(0, xp), thresholds.at(-1)) : 0;
+  const level = thresholds.filter((t) => total >= t).length;
+  const base = thresholds[level - 1];
+  return { level, total, points: total - base, needed: (thresholds[level] ?? base) - base };
+}
+export function startPilot(game, profile) {
+  const level = career(profile?.xp).level;
+  const job = (Number.isInteger(profile?.job) && jobs[profile.job]) || jobs[0];
+  const active = game.mode !== 'Daily' && game.mode !== 'Autopilot';
+  game.pilot = { level, job, active, earned: 0 };
+  if (active) job.apply(game.p, level - 1);
+}
+
+const xpRewards = { perfect: 2, robot: 10, cannon: 15 };
+function gainXP(profile, event, game) {
+  const xp = event === 'clear' ? (game.wave % 5 === 0 ? 60 : 30) : xpRewards[event];
+  if (!xp) return;
+  const before = career(profile.xp);
+  const after = career(before.total + xp);
+  profile.xp = after.total;
+  const pilot = game.pilot;
+  if (!pilot) return;
+  pilot.earned += after.total - before.total;
+  if (after.level > before.level) {
+    if (pilot.active) pilot.job.apply(game.p, after.level - before.level);
+    pilot.level = after.level;
+    game.float(0.5, 0.71, 'PILOT LV ' + after.level, '#ffdb72');
+    game.tone(660, 1320, 0.22, 0.55);
+  }
+}
+
 export const newProfile = () => ({
+  xp: 0,
+  job: 0,
   best: 0,
   waves: 0,
   wins: 0,
@@ -33,6 +94,7 @@ export const newProfile = () => ({
 
 export function record(profile, event, game) {
   if (game.mode === 'Autopilot') return [];
+  gainXP(profile, event, game);
   const earned = [];
   if (event === 'wave' && game.boss && (game.mode === 'Endless' || game.mode === 'Survival')) {
     profile.nextBoss = (game.bossOffset + game.wave / 5) % bosses.length;

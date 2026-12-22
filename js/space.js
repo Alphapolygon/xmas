@@ -27,14 +27,14 @@ function toyTank(c, o, reduced, contrast, rect) {
   }
   const body = o.lead ? '#c62249' : '#09855c';
   const trim = o.lead ? '#ff7b78' : '#54e1a3';
-  const step = reduced ? 0 : Math.floor(Math.abs(500 - o.travel * o.dir)) % 6;
+  const step = reduced ? 0 : Math.floor(512 + o.travel * o.dir) % 8;
   rect(-21, -11, 47, 29, '#040c2080');
   for (const y of [-15, 8]) {
     rect(-22, y, 44, 8, '#080c1d');
     rect(-20, y + 1, 40, 5, '#485675');
-    for (let i = 0; i < 6; i++) {
-      rect(-20 + i * 6 + step, y + 1, 3, 6, '#16233c');
-      rect(-20 + i * 6 + step, y + 1, 3, 2, '#a4c9d4');
+    for (let i = 0; i < 5; i++) {
+      rect(-20 + i * 8 + step, y + 1, 3, 6, '#16233c');
+      rect(-20 + i * 8 + step, y + 1, 3, 2, '#a4c9d4');
     }
   }
   rect(-24, -10, 48, 21, contrast ? 'white' : '#0a1429');
@@ -92,6 +92,17 @@ export function batteries(c, g, w, h, reduced, contrast) {
       c.stroke();
       if (!reduced) glow(c, 0, 0, 39, '#ff912db0');
     }
+    if (o.tower) {
+      // A brass collar, a pair of ruby vents and a heavy flared muzzle.
+      circle(25, '#100d28', 3);
+      circle(24, o.hp ? '#b47737' : '#453044');
+      circle(21, '#2c2744');
+      if (o.hp)
+        for (const d of [-1, 1]) {
+          rect(d * 19 - 3, -8, 6, 16, '#faca69');
+          rect(d * 19 - 2, -5, 4, 10, hot ? '#fff5b4' : '#e12a50');
+        }
+    }
     if (o.tank) {
       toyTank(c, o, reduced, contrast, rect);
       if (!o.hp) {
@@ -115,20 +126,35 @@ export function batteries(c, g, w, h, reduced, contrast) {
         continue;
       }
       circle(14, '#177459');
+      const frame = reduced ? 0 : Math.floor(g.elapsed * 10) % 8;
       for (let i = 0; i < 8; i++) {
         c.rotate(Math.PI / 4);
-        rect(-2, -16, 4, 3, i % 2 ? '#f05059' : '#ffe6b4');
+        rect(-2, -16, 4, 3, i === frame ? '#fff' : i % 2 ? '#f05059' : '#ffe6b4');
+        if (i === frame) rect(-1, -18, 2, 7, '#ffec82');
       }
     }
     c.save();
     c.rotate(Math.atan2(dy, dx));
     if (o.tank) c.scale(1.13, 0.8);
-    rect(5, -5, 25, 10, '#240f2a');
-    rect(7, -3, 22, 6, '#fff8df');
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 3; j++) rect(8 + j * 6 + Math.floor(i / 2), i - 3, 3, 1, '#e02848');
-    rect(27, -5, 4, 10, hot ? '#ffbb3c' : '#8c4052');
-    rect(28, -4, 2, 4, '#fff9cf');
+    if (o.tower) {
+      if (o.recoil && !reduced) {
+        c.translate(-Math.round(30 * o.recoil), 0);
+        glow(c, 40, 0, 85 * o.recoil, '#ffb747df');
+      }
+      rect(5, -8, 32, 16, '#161334');
+      rect(7, -6, 26, 12, '#805336');
+      rect(8, -5, 24, 4, '#ffdb6c');
+      for (const x of [14, 25, 30]) rect(x, -7, 4, 14, '#f1a13d');
+      rect(32, -9, 6, 18, hot ? '#fff4c4' : '#ffc350');
+      rect(36, -6, 3, 12, hot ? '#ff602b' : '#331834');
+    } else {
+      rect(5, -5, 25, 10, '#240f2a');
+      rect(7, -3, 22, 6, '#fff8df');
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 3; j++) rect(8 + j * 6 + Math.floor(i / 2), i - 3, 3, 1, '#e02848');
+      rect(27, -5, 4, 10, hot ? '#ffbb3c' : '#8c4052');
+      rect(28, -4, 2, 4, '#fff9cf');
+    }
     c.restore();
     circle(11, '#4e1931');
     circle(9, o.chill ? '#75faff' : hot ? '#ff861a' : o.tank && !o.lead ? '#03804a' : '#d71242', -1);

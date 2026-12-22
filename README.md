@@ -30,13 +30,35 @@ Guns fire automatically. Every fourth beat adds angled bolts. Tap within 95 ms o
 - **Arc** chains to two nearby targets.
 - **Frost** slows the formation and delays the target's next shot.
 
+## Winter route
+
+Each ten-wave circuit starts over the village. Waves 2–3 cross the frozen railway, with another train route on wave 8. Waves 6–7 fly through the toy factory, where spinning gears power presses that wrap toy engines on moving belts. Waves 9–10 approach Santa's fortress through the illuminated gates and sweeping searchlights. Bosses keep rotating independently of the scenery.
+
+On waves 6–7, a winding-key robot springs from each active wrapping press. It fires two parallel shots and dives through the arena. Destroy it for 250 points and 10 XP, or dodge it and continue. A maximum of two robots can be airborne at once.
+
+Each fortress gate has a pair of brass tower cannons. They take turns targeting you. Three damage destroys one, cancels its pending shot and switches off its searchlight for that pass. Each awards 400 points and 15 XP. Robots and tower guns never delay wave completion.
+
+## Pilot progression
+
+Open **Pilot log** to select a job for the next run. Guardian is the default. All jobs share a saved pilot level, starting at level 1. The first bonus unlocks at 80 XP. Level 10 is the cap at 1,440 XP.
+
+| Job      | Bonus for each level above 1       |
+| -------- | ---------------------------------- |
+| Guardian | +4 maximum shield                  |
+| Ranger   | +3% base damage                    |
+| Bard     | +1 shield restored per perfect tap |
+
+Manual runs earn 30 XP per normal wave, 60 XP per boss wave, 2 XP per perfect tap and extra XP for robots and tower cannons. Level-ups apply immediately and stack with refits. Score multipliers leave XP unchanged. Daily earns XP with job bonuses disabled. Autopilot neither earns XP nor uses job bonuses.
+
 ## Ground defenses
 
 Look for red turrets with striped barrels on the workshop roofs and bridges. An amber line locks onto your position before the shot. Move off the line or destroy the gun before it fires. The small bars beneath each turret show its remaining armor.
 
+Christmas trains run in alternating directions on their own tracks across the ice. Two gun cars flank a wagon of presents. Each cannon gets one chance to fire per crossing. Hit the striped turret for 200 points before multipliers. Destroying one leaves a burned mount on the moving car. The locomotive and cargo are scenery. A train already on screen finishes its crossing after the wave changes.
+
 A pair of toy tanks crosses the upper lane of each bridge. Each new pair drives in the opposite direction. Their cannons aim independently of their tracks. Lead your shots or aim Nova at the road ahead of them.
 
-Your regular weapons and Nova can destroy ground enemies. Turrets award 200 points and tanks award 300 before multipliers. Both charge FEVER and drop a gold crystal. You can fly over them safely. Only airborne enemies count toward clearing a wave.
+Your regular weapons and Nova can destroy ground enemies. Turrets award 200 points and tanks award 300 before multipliers. Both charge FEVER and drop a gold crystal. You can fly over them safely. Only the main enemy formation counts toward clearing a wave.
 
 ## Continuous flight
 
@@ -49,6 +71,18 @@ Bass kicks send a turquoise shockwave from the ship that slows nearby hostile sh
 Red marks on the beat meter predict enemy volleys. Every fourth consecutive perfect tap deflects nearby enemy shots. Adjust **Beat delay** in Settings if the sound and the meter feel out of sync. Increase the delay when audio reaches your ears after the light. During silence or missing beat data enemies fall back to timed attacks.
 
 Look for reindeer scouts, gift carriers and flying Christmas trees. Serpent convoys arrive on waves 3 and 8 of each ten-wave cycle in Endless. They turn at the edges and drop one row. Shooting a middle segment splits the convoy into two independently moving groups. Gold rings mark the leaders. Pairs of fighters peel off on attack runs. Watch for red rammers, vanishing purple fighters, orange chain bombs, pickup thieves and gold aces. Destroy the cyan generator before attacking protected enemies.
+
+## Winter patrol
+
+The lead enemy type changes between waves and rotates with every ten-wave circuit. It gets the first firing cue. Later flights mix two types. Enemies in a serpent convoy keep their weapons and follow the leader.
+
+| Enemy       | Movement                                 | Attack                                                       |
+| ----------- | ---------------------------------------- | ------------------------------------------------------------ |
+| Penguin     | Skates across the formation and reverses | Two diagonal shots leave a gap in the middle                 |
+| Toy elf     | Hops out of line and lands again         | Two bolts cross just beyond its mittens                      |
+| Peppermint  | Circles its formation slot               | A weaving shot aimed at your last position                   |
+| Snowman     | Drifts forward and back                  | Two snowballs travel along the same path at different speeds |
+| Jingle bell | Swings in a pendulum arc                 | Three shots spread out in a wide fan                         |
 
 ## Christmas bosses
 
@@ -95,7 +129,7 @@ console.log(accents(buffer.getChannelData(0), buffer.sampleRate, makeGrid(buffer
 
 Load one or more local MP3s from Music. Tracks play locally. The browser decodes custom tracks for analysis, so long files can temporarily use considerable memory. A worker finds beats and measures attacks around 76 Hz, 205 Hz and 3.4 kHz. The game caches timestamps and percussion cues for the current playlist. No tracks are uploaded. During loading, stalls or missing beat data, automatic fire continues. Hold Space to speed it up.
 
-The flight view combines pixel-art aircraft with independently scrolling water, cliff faces, decorated workshops, snow-covered firs, mist and falling snow. Steering shifts nearby objects farther than the distant ground. Reduced motion freezes decorative scenery and removes snowfall. Bridges and buildings carrying active targets still move through the playfield. High contrast darkens the terrain.
+Airborne enemies and bosses use cached eight-frame animation loops. Tank treads and turret lights also cycle through eight steps. The flight view layers aurora reflections on the river, ice cliffs, a clock tower, a decorated village tree, workshops, foreground pines, mist and snowfall. Reflections brighten as you fire and during FEVER. Steering shifts nearby objects farther than the distant ground. Reduced motion holds sprites on one pose, freezes decorative scenery and removes snowfall. Bridges and buildings carrying active targets still move through the playfield. High contrast darkens the terrain.
 
 Auto lighting adjusts between Balanced and Fast. Ultra computes indirect lighting every frame. WebGPU adds optional half-resolution bloom over the Canvas2D scene. Choose Fast and Canvas2D to minimize rendering work. Settings also include reduced motion, high contrast and mirrored controls.
 
@@ -105,6 +139,6 @@ Run `node --test` or `npm test` with Node.js 22. Tests cover clock recovery, ful
 
 - `js/game.js`, `js/bosses.js`, `js/ground.js`, `js/fleet.js`, `js/convoy.js`, `js/loot.js` and `js/combat.js` run the simulation at 120 Hz.
 - `js/rhythm.js`, `js/audio.js` and `js/beat-worker.js` handle timing and playback.
-- `js/renderer.js`, `js/terrain.js`, `js/aircraft.js`, `js/space.js` and `js/bloom.js` draw the arena.
+- `js/renderer.js`, `js/terrain.js`, `js/landmarks.js`, `js/aircraft.js`, `js/space.js` and `js/bloom.js` draw the arena.
 - `js/routes.js` generates daily and music-based encounters.
 - `js/main.js`, `js/ui.js` and `js/progress.js` handle controls, menus and saved data.
